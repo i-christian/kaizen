@@ -14,7 +14,7 @@ Built with **Go, PostgreSQL, Templ, HTMX, Pgqueue**, and **LiveKit**, Kaizen del
 
 # ✨ Core Domains
 
-Kaizen is structured using **Domain-Driven Design (DDD)** with clear bounded contexts adaptable to multiple non-medicinal care specialties while keeping the 1-month MVP lean.
+Kaizen is structured using **Domain-Driven Design (DDD)** with clear bounded contexts adaptable to multiple non-medicinal care specialties.
 
 | Domain | Responsibility |
 | --- | --- |
@@ -511,7 +511,3 @@ Worker --> Storage
 * **Pre-Visit Triage & Action Plans:** Automated intake summaries and between-session habit, mood, nutrition, and workout check-ins attached to `CareNotes` (inspired by K Health & healow)
 * **On-Demand Consultations & Intro Clips:** "Available Now" virtual queue for rapid check-ins and 30-second practitioner intro videos in S3 (inspired by Amwell/Teladoc & PlushCare)
 * **ML Ranking & Mobile Wrapper:** Train ranking models on session/rebooking/outcome data and wrap the web app for mobile clients
-
-```
-
----
