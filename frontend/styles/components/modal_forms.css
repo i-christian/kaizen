@@ -1,0 +1,139 @@
+@layer components {
+  .modal {
+    @apply fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-in fade-in duration-200;
+  }
+
+  .modal-box {
+    @apply bg-white dark:bg-slate-800 rounded-md shadow-xl w-full max-w-md border border-slate-200 dark:border-slate-700 transform scale-100 animate-in zoom-in-95;
+  }
+
+  .form-control {
+    @apply flex flex-col gap-1.5 w-full;
+  }
+
+  .label {
+    @apply text-sm font-semibold text-slate-700 dark:text-slate-300;
+  }
+
+  .label-text-alt {
+    @apply text-xs mt-0.5;
+  }
+
+  .input-bordered {
+    @apply border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 focus:ring-2 focus:ring-sky-500 outline-none;
+  }
+
+  .input-sm {
+    @apply h-8 px-2 text-xs;
+  }
+
+  .input-field {
+    @apply w-full rounded-md border border-slate-300 bg-white p-3 text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100;
+  }
+
+  .input-control {
+    @apply flex h-10 w-full;
+  }
+
+  .alert-error {
+    @apply flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400;
+  }
+
+  .select,
+  .input {
+    @apply w-full rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none;
+  }
+
+  .select-bordered {
+    @apply border-slate-300 dark:border-slate-600 focus:border-sky-500 focus:ring-sky-500;
+  }
+
+  .select-sm {
+    @apply text-sm px-2 py-1.5;
+  }
+
+  .modal-backdrop {
+    @apply fixed inset-0 -z-10 cursor-default;
+  }
+
+  .modal-action {
+    @apply flex justify-end gap-3 mt-6;
+  }
+
+  .radial-progress {
+    @apply relative inline-grid place-content-center rounded-full bg-transparent;
+    width: var(--size);
+    height: var(--size);
+    vertical-align: middle;
+    box-sizing: content-box;
+  }
+
+  .custom-scrollbar {
+    @apply scrollbar-thin scrollbar-thumb-sky-700 scrollbar-track-sky-100;
+  }
+
+  .radial-progress::-webkit-progress-value {
+    transition: all 0.2s ease-in-out;
+  }
+
+  .radial-progress::before {
+    @apply absolute inset-0 rounded-full;
+    content: "";
+    background:
+      radial-gradient(farthest-side, currentColor 98%, #0000) top/var(--thickness) var(--thickness) no-repeat,
+      conic-gradient(currentColor calc(var(--value) * 1%), #0000 0);
+    -webkit-mask: radial-gradient(farthest-side,
+        #0000 calc(99% - var(--thickness)),
+        #000 calc(100% - var(--thickness)));
+    mask: radial-gradient(farthest-side,
+        #0000 calc(99% - var(--thickness)),
+        #000 calc(100% - var(--thickness)));
+  }
+
+  /* Default fallback values */
+  .radial-progress {
+    --value: 0;
+    --size: 5rem;
+    --thickness: 4px;
+  }
+
+  /* Support for Tailwind color utility inheritance */
+  .radial-progress:after {
+    @apply absolute inset-0 rounded-full border-4 border-slate-100 dark:border-slate-700 -z-10;
+    content: "";
+  }
+
+  .checkbox {
+    @apply h-5 w-5 shrink-0 cursor-pointer appearance-none rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 transition-all duration-200 ease-in-out focus:ring-2 focus:ring-sky-500/20 focus:outline-none;
+
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 0% 0%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='white' stroke-width='4'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M5 13l4 4L19 7' /%3E%3C/svg%3E");
+  }
+
+  .checkbox:checked {
+    @apply border-slate-500 bg-slate-500;
+    background-size: 80% 80%;
+  }
+
+  .checkbox-primary:checked {
+    @apply border-sky-600 bg-sky-600;
+  }
+
+  .checkbox-sm {
+    @apply h-4 w-4;
+  }
+
+  .checkbox-xs {
+    @apply h-3 w-3;
+  }
+
+  .checkbox:disabled {
+    @apply cursor-not-allowed opacity-50 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700;
+  }
+
+  .label-cursor {
+    @apply cursor-pointer select-none;
+  }
+}

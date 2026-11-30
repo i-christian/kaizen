@@ -1,0 +1,32 @@
+{{define "subject"}}
+[Contact Form] {{.Subject}} - From {{.Name}}
+{{end}}
+
+{{define "plainBody"}}
+New message from the {{.AppName}} contact form:
+
+Name: {{.Name}}
+Email: {{.Email}}
+Subject: {{.Subject}}
+
+Message:
+{{.Message}}
+{{end}}
+
+{{define "htmlBody"}}
+<!doctype html>
+<html>
+<body style="font-family: sans-serif; color: #334155; line-height: 1.6;">
+    <div style="max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
+        <h2 style="color: #0f172a; margin-top: 0;">New Contact Form Submission</h2>
+        <div style="background-color: #f8fafc; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+            <p style="margin: 5px 0;"><strong>Name:</strong> {{.Name}}</p>
+            <p style="margin: 5px 0;"><strong>Email:</strong> <a href="mailto:{{.Email}}" style="color: #4f46e5;">{{.Email}}</a></p>
+            <p style="margin: 5px 0;"><strong>Subject:</strong> {{.Subject}}</p>
+        </div>
+        <div style="background-color: #ffffff; border-left: 4px solid #4f46e5; padding: 15px; white-space: pre-wrap; color: #1e293b;">{{.Message}}</div>
+    </div>
+</body>
+</html>
+{{end}}
+

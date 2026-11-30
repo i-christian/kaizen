@@ -1,0 +1,170 @@
+package tutor
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/hubshell"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+templ AvailabilityView(groupedSlots map[int32][]database.GetTutorAvailabilityRow, isEmpty bool, tutorTz string) {
+	<div class="space-y-4 flex flex-col" id="availability-container">
+		<div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+			<form
+				hx-post={ templ.URL("/tutor/availability") }
+				hx-target="#hub-content"
+				class="space-y-4"
+			>
+				<div class="flex justify-between items-end mb-2">
+					<div>
+						<h3 class="text-sm font-black text-slate-900 dark:text-white">Add Booking Slots</h3>
+						<p class="text-xs text-slate-500">Set your weekly recurring 1-on-1 booking slots.</p>
+					</div>
+					<button
+						type="button"
+						onclick="addSlotRow()"
+						class="btn text-xs font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300 flex items-center gap-1 bg-sky-50 dark:bg-sky-900/30 px-2 py-1 rounded-lg transition-colors"
+					>
+						<i class="fas fa-plus"></i> Add Slot
+					</button>
+				</div>
+				<div id="slots-container" class="space-y-3">
+					<div class="slot-row flex items-center gap-2 p-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl">
+						<select
+							name="day_of_week[]"
+							required
+							class="flex-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 cursor-pointer"
+						>
+							<option value="" disabled selected>Select day...</option>
+							for i, day := range stringutil.DaysOfWeek() {
+								<option value={ fmt.Sprint(i) }>{ day }</option>
+							}
+						</select>
+						<input
+							type="time"
+							name="start_time[]"
+							required
+							class="flex-1 bg-white dark:bg-slate-950 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-500 cursor-text dark:[color-scheme:dark]"
+						/>
+						<span class="text-slate-400 font-bold px-1">-</span>
+						<input
+							type="time"
+							name="end_time[]"
+							required
+							class="flex-1 bg-white dark:bg-slate-950 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-500 cursor-text dark:[color-scheme:dark]"
+						/>
+						<div class="w-8"></div>
+					</div>
+				</div>
+				<div class="flex justify-end mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/50">
+					<button
+						type="submit"
+						class="btn btn-primary"
+					>
+						<span class="btn-label">
+							<i class="fas fa-save mr-2" aria-hidden="true"></i> Save Slots
+						</span>
+						<span class="btn-loading">
+							<span class="loading loading-sm mr-2"></span> Saving...
+						</span>
+					</button>
+				</div>
+			</form>
+		</div>
+		<div>
+			if isEmpty {
+				@hubshell.HubEmptyState("No Booking Slots Set", "You haven't added any available booking slots yet. Students won't be able to book 1-on-1 sessions with you until you do.", "", "")
+			} else {
+				<div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+					<div class="px-5 p-2 border-b border-slate-100 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-800/50">
+						<h3 class="text-sm font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">Your Weekly Booking Slots</h3>
+					</div>
+					<div class="divide-y divide-slate-100 dark:divide-slate-700/50">
+						for i, day := range stringutil.DaysOfWeek() {
+							if daySlots, ok := groupedSlots[int32(i)]; ok && len(daySlots) > 0 {
+								<div class="p-2.5 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors flex flex-col md:flex-row md:items-start gap-4">
+									<h4 class="text-xs font-bold text-slate-500 uppercase tracking-widest md:w-32 md:mt-1.5 shrink-0">{ day }</h4>
+									<div class="flex flex-wrap gap-2.5">
+										for idx := range daySlots {
+											{{
+												startDayStr, startTimeStr := timeutil.ConvertWeeklySchedule(
+													daySlots[idx].DayOfWeek,
+													daySlots[idx].StartTime,
+													daySlots[idx].Timezone,
+													tutorTz,
+												)
+											}}
+											{{
+												endDayStr, endTimeStr := timeutil.ConvertWeeklySchedule(
+													daySlots[idx].DayOfWeek,
+													daySlots[idx].EndTime,
+													daySlots[idx].Timezone,
+													tutorTz,
+												)
+											}}
+											<div class="group inline-flex items-center gap-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-3.5 py-1.5 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-600 shadow-sm transition-all hover:border-slate-300 dark:hover:border-slate-500">
+												<span>
+													{ startTimeStr }
+													if startDayStr != day {
+														<span class="text-[10px] text-sky-600 dark:text-sky-400 font-bold mx-0.5">({ startDayStr })</span>
+													}
+													- { endTimeStr }
+													if endDayStr != startDayStr {
+														<span class="text-[10px] text-rose-500 dark:text-rose-400 font-bold ml-1">({ endDayStr })</span>
+													}
+												</span>
+												<button
+													hx-delete={ fmt.Sprintf("/tutor/availability/%s", daySlots[idx].AvailabilityID.String()) }
+													hx-target="#content-area"
+													hx-swap="innerHTML"
+													class="btn text-slate-400 hover:text-rose-500 focus-visible:text-rose-500 transition-colors ml-1 p-0.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+													aria-label={ fmt.Sprintf("Remove %s slot from %s to %s", day, startTimeStr, endTimeStr) }
+													title="Remove time slot"
+												>
+													<i class="fas fa-times" aria-hidden="true"></i>
+												</button>
+											</div>
+										}
+									</div>
+								</div>
+							}
+						}
+					</div>
+				</div>
+			}
+		</div>
+	</div>
+	<script>
+		function addSlotRow() {
+			const container = document.getElementById("slots-container");
+			const rows = container.getElementsByClassName("slot-row");
+
+			const newRow = rows[0].cloneNode(true);
+
+			newRow.querySelector("select").selectedIndex = 0;
+			const inputs = newRow.querySelectorAll('input[type="time"]');
+			inputs.forEach((input) => (input.value = ""));
+
+			const placeholderDiv = newRow.querySelector("div.w-8");
+			if (placeholderDiv) {
+				const deleteBtn = document.createElement("button");
+				deleteBtn.type = "button";
+				deleteBtn.onclick = function () {
+					removeSlotRow(this);
+				};
+				deleteBtn.className =
+					"w-8 h-8 flex items-center justify-center text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors hover:cursor-pointer";
+				deleteBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+				newRow.replaceChild(deleteBtn, placeholderDiv);
+			}
+
+			container.appendChild(newRow);
+		}
+
+		function removeSlotRow(button) {
+			const row = button.closest(".slot-row");
+			row.remove();
+		}
+	</script>
+}

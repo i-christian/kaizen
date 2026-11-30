@@ -1,0 +1,581 @@
+package settings
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/formutils"
+	"qlikrasen/internal/pkg/form"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/frontend/pkg/cards"
+	"time"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+type ActiveSession struct {
+	Token     string
+	CreatedAt time.Time
+	Expiry    time.Time
+	IsCurrent bool
+}
+
+// ProfileViewData aggregates standard user data with role-specific profile data
+type ProfileViewData struct {
+	User           database.GetUserDetailsRow
+	Rating         float64
+	Level          string
+	ActiveSessions []ActiveSession
+}
+
+templ UserProfileSettingsPage(f *form.Form, data ProfileViewData) {
+	<main
+		id="profile-settings"
+		class="mx-auto p-4 bg-slate-50 dark:bg-slate-900 animate-in fade-in duration-200"
+	>
+		<header class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+			<div>
+				<h1 class="text-2xl font-bold text-slate-800 dark:text-slate-100">
+					Profile & Settings
+				</h1>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+					Manage your personal information and account security.
+				</p>
+			</div>
+			if data.User.Role == database.IdentityUserRoleStudent || data.User.Role == database.IdentityUserRoleTutor {
+				<div class="mt-4 sm:mt-0 flex items-center gap-2 bg-white dark:bg-slate-800 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+					<span class="text-sm font-bold text-slate-600 dark:text-slate-300">Rating:</span>
+					<div class="flex items-center text-amber-500 text-sm">
+						<i class="fas fa-star"></i>
+						<span class="ml-1 font-bold text-slate-800 dark:text-slate-100">{ fmt.Sprintf("%.1f", data.Rating) }</span>
+					</div>
+				</div>
+			}
+		</header>
+		<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+			<div class="lg:col-span-2 space-y-3">
+				<section class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+					<div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center gap-3 bg-slate-50/50 dark:bg-slate-800/50">
+						<i class="fas fa-user-circle text-sky-600 dark:text-sky-400 text-xl"></i>
+						<h2 class="text-lg font-bold text-slate-800 dark:text-slate-200">
+							Personal Information
+						</h2>
+					</div>
+					@PersonalInfoForm(f, data)
+				</section>
+				<section class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
+					<div class="flex items-center gap-3 mb-2">
+						<i class="fas fa-laptop-code text-sky-600 dark:text-sky-400 text-xl"></i>
+						<h2 class="text-lg font-bold text-slate-800 dark:text-slate-200">
+							Active Sessions & Devices
+						</h2>
+					</div>
+					<p class="text-sm text-slate-500 dark:text-slate-400 mb-4 font-medium">
+						Review and manage browsers or devices currently logged into your account.
+					</p>
+					@ActiveSessionsList(data.User.Timezone, data.ActiveSessions)
+				</section>
+			</div>
+			<div class="space-y-4">
+				<section class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
+					<div class="flex items-center justify-between">
+						<div>
+							<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-1">Public Username</label>
+							<p id="public-username-display" class="text-lg font-mono font-bold text-sky-600 dark:text-sky-400">
+								{ data.User.Username }
+							</p>
+						</div>
+						<button
+							type="button"
+							hx-get={ templ.URL("/users/change-username") }
+							hx-target="#modal-area"
+							class="btn btn-warning shadow-sm"
+						>
+							Change
+						</button>
+					</div>
+				</section>
+				<section id="security-section" class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-5">
+					<div class="flex items-center gap-3 mb-2">
+						<i class="fas fa-lock text-sky-600 dark:text-sky-400"></i>
+						<h2 class="text-lg font-bold text-slate-800 dark:text-slate-200">
+							Account Security
+						</h2>
+					</div>
+					if data.User.HasLocalPassword {
+						<p class="text-sm text-slate-500 dark:text-slate-400 mb-4 font-medium">
+							Update your password regularly to keep your account secure.
+						</p>
+						<button
+							hx-get={ templ.URL("/users/change-password") }
+							hx-target="#modal-area"
+							class="btn btn-danger w-full sm:w-auto shadow-sm"
+						>
+							<i class="fas fa-key mr-2"></i>
+							Change Password
+						</button>
+					} else {
+						<p class="text-sm text-slate-500 dark:text-slate-400 mb-4 font-medium">
+							Your account is currently managed via Google. Set a local password to enable standard email & password logins.
+						</p>
+						<button
+							hx-get={ templ.URL("/users/set-password") }
+							hx-target="#modal-area"
+							class="btn btn-primary w-full sm:w-auto shadow-sm"
+						>
+							<i class="fas fa-plus-circle mr-2"></i>
+							Set Password
+						</button>
+					}
+				</section>
+				if data.User.Role != database.IdentityUserRoleAdmin && data.User.Role != database.IdentityUserRoleSupport {
+					<section class="bg-red-50 dark:bg-red-900/10 rounded-xl shadow-sm border border-red-200 dark:border-red-800/30 p-5 mt-4">
+						<div class="flex items-center gap-3 mb-2">
+							<i class="fas fa-exclamation-triangle text-red-600 dark:text-red-400"></i>
+							<h2 class="text-lg font-bold text-red-800 dark:text-red-200">
+								Delete Account
+							</h2>
+						</div>
+						<p class="text-sm text-red-600 dark:text-red-300 mb-4 font-medium">
+							Once you delete your account, there is no going back. All personal data will be removed.
+						</p>
+						<button
+							hx-get={ templ.URL("/users/delete-account") }
+							hx-target="#modal-area"
+							class="btn btn-danger w-full sm:w-auto shadow-sm"
+						>
+							<i class="fas fa-trash-alt mr-2"></i>
+							Delete
+						</button>
+					</section>
+				}
+			</div>
+		</div>
+	</main>
+}
+
+templ PersonalInfoForm(f *form.Form, data ProfileViewData) {
+	<form
+		id="personal-info-form"
+		hx-put={ templ.URL("/users/profile") }
+		hx-target="#personal-info-form"
+		hx-swap="outerHTML"
+		class="p-4 space-y-3"
+	>
+		if f != nil && formutils.GetError(f, "generic") != "" {
+			<div class="rounded-lg bg-red-50 dark:bg-red-500/10 p-3 text-center text-red-600 dark:text-red-400 text-sm font-semibold border border-red-100 dark:border-red-900/30">
+				{ formutils.GetError(f, "generic") }
+			</div>
+		}
+		<div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+			<div>
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">First Name</label>
+				<input
+					type="text"
+					name="first_name"
+					value={ data.User.FirstName }
+					class={ formutils.InputClass(f, "first_name") + " w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500" }
+				/>
+				@formutils.ShowError(f, "first_name")
+			</div>
+			<div>
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Last Name</label>
+				<input
+					type="text"
+					name="last_name"
+					value={ data.User.LastName }
+					class={ formutils.InputClass(f, "last_name") + " w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500" }
+				/>
+				@formutils.ShowError(f, "last_name")
+			</div>
+			<div>
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Gender</label>
+				<select
+					name="gender"
+					class={ formutils.InputClass(f, "gender") + " w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500" }
+				>
+					<option value={ string(database.IdentityGenderM) } selected?={ data.User.Gender == database.IdentityGenderM }>Male</option>
+					<option value={ string(database.IdentityGenderF) } selected?={ data.User.Gender == database.IdentityGenderF }>Female</option>
+				</select>
+				@formutils.ShowError(f, "gender")
+			</div>
+		</div>
+		<div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+			<div>
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Email Address</label>
+				<div class="flex items-center gap-2">
+					<input
+						type="email"
+						value={ data.User.Email }
+						readonly
+						disabled
+						class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-sm font-semibold h-11 px-3 cursor-not-allowed"
+					/>
+					if data.User.Role != database.IdentityUserRoleAdmin {
+						<button
+							type="button"
+							hx-get={ templ.URL("/users/change-email") }
+							hx-swap="innerHTML"
+							hx-target="#modal-area"
+							class="btn btn-secondary shadow-sm px-4 whitespace-nowrap"
+						>
+							Change
+						</button>
+					}
+				</div>
+				<p class="text-[10px] text-slate-400 mt-1.5 font-medium">A verification link will be sent to the new address.</p>
+			</div>
+			<div>
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Phone Number</label>
+				<input
+					type="tel"
+					name="phone"
+					value={ data.User.Phone }
+					placeholder="265XXXXXXXXX"
+					pattern="^[0-9]{12}$"
+					class={ formutils.InputClass(f, "phone") + " w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500" }
+				/>
+				@formutils.ShowError(f, "phone")
+			</div>
+			if data.User.Role == database.IdentityUserRoleStudent {
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Academic Level</label>
+					<select
+						name="academic_level"
+						class={ formutils.InputClass(f, "academic_level") + " w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500 capitalize" }
+					>
+						for _, level := range stringutil.GetAcademicLevels() {
+							<option value={ level } selected?={ data.Level == string(level) }>{ level }</option>
+						}
+					</select>
+					@formutils.ShowError(f, "academic_level")
+				</div>
+			}
+		</div>
+		if data.User.Timezone != "" {
+			<div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Timezone</label>
+					<input
+						type="text"
+						value={ data.User.Timezone }
+						readonly
+						disabled
+						class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-sm font-semibold h-11 px-3 cursor-not-allowed"
+					/>
+					<p class="text-[8px] text-slate-400 mt-1.5 font-medium">Timezone updates are not currently supported.</p>
+				</div>
+			</div>
+		}
+		<input type="hidden" name="version" value={ fmt.Sprint(data.User.Version) }/>
+		<div class="pt-6 flex justify-end border-t border-slate-200 dark:border-slate-700 mt-6">
+			<button type="submit" class="btn btn-primary shadow-sm">
+				<span class="btn-label">
+					<i class="fas fa-save mr-2 text-sm"></i>
+					Save Changes
+				</span>
+				<span class="btn-loading">
+					<span class="loading loading-sm mr-2"></span>
+					Saving
+				</span>
+			</button>
+		</div>
+	</form>
+}
+
+templ ActiveSessionsList(timezone string, sessions []ActiveSession) {
+	<div
+		id="sessions-container"
+		class="max-h-72 overflow-y-auto pr-1 space-y-2 custom-scrollbar"
+	>
+		if len(sessions) == 0 {
+			<div class="p-2 text-center border border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
+				<p class="text-sm text-slate-400 font-medium">No active sessions found.</p>
+			</div>
+		} else {
+			for idx := range sessions {
+				<div class="flex items-center justify-between p-2 rounded-xl border border-slate-200/80 dark:border-slate-700/60 bg-slate-50/50 dark:bg-slate-900/40">
+					<div class="space-y-1">
+						<div class="flex items-center gap-2">
+							<span class="text-xs font-bold text-slate-700 dark:text-slate-300 font-mono">
+								Session ID: { sessions[idx].Token[:8] }...
+							</span>
+							if sessions[idx].IsCurrent {
+								<span
+									title="Current Device"
+									class="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400 text-[10px] font-bold px-1.5 py-1.5 rounded-full inline-flex items-center gap-1"
+								>
+									<i class="fas fa-circle text-[6px]"></i>
+								</span>
+							}
+						</div>
+						<p class="text-[11px] text-slate-400 font-medium">
+							Logged in: { timeutil.FormatToUserTimezone(sessions[idx].CreatedAt, timezone, "Jan 02, 2006 at 15:04") }
+						</p>
+					</div>
+					<div>
+						if sessions[idx].IsCurrent {
+							<button
+								type="button"
+								disabled
+								class="btn btn-secondary btn-sm text-xs opacity-50 cursor-not-allowed shadow-none"
+								title="You cannot revoke your active current session"
+							>
+								<i class="fas fa-ban text-[10px]"></i>
+							</button>
+						} else {
+							<button
+								type="button"
+								hx-get={ fmt.Sprintf("/users/sessions/%s/confirm-revoke", sessions[idx].Token) }
+								title="Revoke"
+								hx-target="#modal-area"
+								class="btn btn-danger btn-sm text-xs shadow-sm"
+							>
+								<i class="fas fa-trash-alt text-[10px]"></i>
+							</button>
+						}
+					</div>
+				</div>
+			}
+		}
+	</div>
+}
+
+templ RevokeSessionModal(token string) {
+	@cards.ModalWrapper("revoke-session-modal", "Revoke Session") {
+		<div class="p-5 space-y-4">
+			<div class="rounded-lg bg-red-50 dark:bg-red-500/10 p-3 text-sm text-red-800 dark:text-red-300 border border-red-200 dark:border-red-500/30 font-medium">
+				<i class="fas fa-exclamation-triangle mr-1"></i> Are you sure you want to revoke this session? The device will be logged out immediately.
+			</div>
+			<div class="flex justify-end gap-3 pt-2">
+				<button
+					type="button"
+					onclick="this.closest('.fixed').remove()"
+					class="btn btn-secondary"
+				>Cancel</button>
+				<button
+					type="button"
+					hx-delete={ fmt.Sprintf("/users/sessions/%s", token) }
+					hx-target="#sessions-container"
+					class="btn btn-danger shadow-sm"
+				>
+					Yes, Revoke
+				</button>
+			</div>
+		</div>
+	}
+}
+
+templ RevokeSessionResponse(timezone string, sessions []ActiveSession) {
+	@ActiveSessionsList(timezone, sessions)
+	<div id="modal-area" hx-swap-oob="true"></div>
+}
+
+templ ChangeUsernameModal(f *form.Form, role, currentUsername string, daysRemaining int) {
+	@cards.ModalWrapper("change-username-modal", "Update Username") {
+		if daysRemaining > 0 {
+			<div class="p-6 text-center space-y-4">
+				<div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600 mb-2">
+					<i class="fas fa-hourglass-half text-2xl"></i>
+				</div>
+				<h3 class="text-lg font-bold text-slate-800 dark:text-slate-200">Username Locked</h3>
+				<p class="text-sm text-slate-500 dark:text-slate-400 font-medium">
+					For security, usernames can only be changed once every 30 days. 
+					<br/>
+					You have <span class="font-bold text-slate-800 dark:text-slate-200">{ stringutil.ConvertIntToString(daysRemaining) } days</span> remaining.
+				</p>
+				<div class="pt-4">
+					<button type="button" onclick="this.closest('.fixed').remove()" class="btn btn-secondary w-full">Understood</button>
+				</div>
+			</div>
+		} else {
+			<form
+				hx-put={ templ.URL("/users/username") }
+				hx-target="#modal-area"
+				class="p-5 space-y-4"
+			>
+				<div class="p-3 rounded-lg bg-sky-50 dark:bg-sky-900/20 border border-sky-100 dark:border-sky-800/50 mb-4">
+					<p class="text-xs text-sky-700 dark:text-sky-300 font-medium leading-relaxed">
+						<i class="fas fa-info-circle mr-1"></i>
+						Usernames must be unique.
+					</p>
+				</div>
+				if f != nil && formutils.GetError(f, "generic") != "" {
+					<p class="text-red-500 text-xs font-bold text-center mb-4">{ formutils.GetError(f, "generic") }</p>
+				}
+				<input type="hidden" name="role" value={ role }/>
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">New Handle</label>
+					<div class="relative">
+						<span class="absolute left-3 top-3 text-slate-400 font-mono text-sm">
+							{ fmt.Sprint("@") }
+						</span>
+						<input
+							type="text"
+							name="username"
+							class={ formutils.InputClass(f, "username") + " pl-8 font-mono w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500" }
+							placeholder={ currentUsername }
+							autofocus
+						/>
+					</div>
+					@formutils.ShowError(f, "username")
+				</div>
+				@cards.ModalFormFooter("Save", "Saving")
+			</form>
+		}
+	}
+}
+
+templ ChangePasswordPage(f *form.Form) {
+	@cards.ModalWrapper("change-password-modal", "Update Password") {
+		<div class="p-5 space-y-4">
+			<div class="rounded-lg bg-amber-50 dark:bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-medium">
+				<i class="fas fa-exclamation-triangle mr-1"></i> You will be logged out and required to sign in again after a successful password change.
+			</div>
+			if f != nil && formutils.GetError(f, "generic") != "" {
+				<div class="text-center text-red-500 text-sm font-bold">
+					{ formutils.GetError(f, "generic") }
+				</div>
+			}
+			<form
+				hx-put={ templ.URL("/users/password") }
+				hx-target="#modal-area"
+				class="space-y-4 pt-2"
+			>
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Current Password</label>
+					@formutils.InputPassword("Current password", "current_password", "current_password")
+					@formutils.ShowError(f, "current_password")
+				</div>
+				<hr class="border-slate-200 dark:border-slate-700"/>
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">New Password</label>
+					@formutils.InputPassword("New password", "new_password", "new_password")
+					@formutils.ShowError(f, "new_password")
+				</div>
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Confirm New Password</label>
+					@formutils.InputPassword("Confirm password", "confirm_password", "confirm_password")
+					@formutils.ShowError(f, "confirm_password")
+				</div>
+				@cards.ModalFormFooter("Update Password", "Updating")
+			</form>
+		</div>
+	}
+}
+
+templ SetPasswordPage(f *form.Form) {
+	@cards.ModalWrapper("set-password-modal", "Set Local Password") {
+		<div class="p-5 space-y-4">
+			<div class="rounded-lg bg-sky-50 dark:bg-sky-500/10 p-3 text-sm text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30 font-medium">
+				<i class="fas fa-info-circle mr-1"></i> Creating a local password allows you to log in using your email directly, without going through Google.
+			</div>
+			if f != nil && formutils.GetError(f, "generic") != "" {
+				<div class="text-center text-red-500 text-sm font-bold">
+					{ formutils.GetError(f, "generic") }
+				</div>
+			}
+			<form
+				hx-post={ templ.URL("/users/set-password") }
+				hx-target="#modal-area"
+				class="space-y-4 pt-2"
+			>
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">New Password</label>
+					@formutils.InputPassword("New password", "new_password", "new_password")
+					@formutils.ShowError(f, "new_password")
+				</div>
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Confirm Password</label>
+					@formutils.InputPassword("Confirm password", "confirm_password", "confirm_password")
+					@formutils.ShowError(f, "confirm_password")
+				</div>
+				@cards.ModalFormFooter("Save Password", "Saving")
+			</form>
+		</div>
+	}
+}
+
+templ DeleteAccountModal(f *form.Form) {
+	@cards.ModalWrapper("delete-account-modal", "Delete Account") {
+		<div class="p-5 space-y-4">
+			<div class="rounded-lg bg-red-50 dark:bg-red-500/10 p-3 text-sm text-red-800 dark:text-red-300 border border-red-200 dark:border-red-500/30 font-medium">
+				<i class="fas fa-exclamation-triangle mr-1"></i> Are you absolutely sure? This action cannot be undone.
+			</div>
+			if f != nil && formutils.GetError(f, "generic") != "" {
+				<div class="text-center text-red-500 text-sm font-bold">
+					{ formutils.GetError(f, "generic") }
+				</div>
+			}
+			<form
+				hx-put={ templ.URL("/users/delete-account") }
+				hx-target="#modal-area"
+				class="space-y-4 pt-2"
+			>
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Verify Password</label>
+					@formutils.InputPassword("Enter your password to confirm", "password", "password")
+					@formutils.ShowError(f, "password")
+				</div>
+				@cards.ModalFormFooter("Confirm", "Deleting")
+			</form>
+		</div>
+	}
+}
+
+templ ChangeEmailModal(f *form.Form) {
+	@cards.ModalWrapper("change-email-modal", "Update Email Address") {
+		<div class="p-5 space-y-4">
+			<div class="rounded-lg bg-sky-50 dark:bg-sky-900/20 p-3 text-sm text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/50 font-medium">
+				<i class="fas fa-info-circle mr-1"></i> We will send a verification link to your new email address. Your email will not change until you click that link.
+			</div>
+			if f != nil && formutils.GetError(f, "generic") != "" {
+				<div class="text-center text-red-500 text-sm font-bold">
+					{ formutils.GetError(f, "generic") }
+				</div>
+			}
+			<form
+				hx-post={ templ.URL("/users/change-email") }
+				hx-target="#modal-area"
+				class="space-y-4 pt-2"
+			>
+				<div>
+					<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">New Email Address</label>
+					<input
+						type="email"
+						name="new_email"
+						placeholder="Enter new email"
+						class={ formutils.InputClass(f, "new_email") + " w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500" }
+						autofocus
+					/>
+					@formutils.ShowError(f, "new_email")
+				</div>
+				@cards.ModalFormFooter("Send Verification", "Sending")
+			</form>
+		</div>
+	}
+}
+
+// EmailChangeResult displays the outcome of clicking an email change link.
+templ EmailChangeResult(title, message string, isSuccess bool) {
+	<div class="bg-white dark:bg-slate-950 shadow-xl rounded-md p-8 text-center w-full max-w-md">
+		if isSuccess {
+			<h1 class="text-2xl font-bold text-green-600 mb-4">{ title }</h1>
+			<p class="text-slate-600 dark:text-slate-300 mb-2">{ message }</p>
+			<p class="text-slate-500 dark:text-slate-400 text-sm mb-6">Please log in again using your new email address.</p>
+			<a
+				href={ templ.URL("/login") }
+				class="mt-6 inline-block bg-sky-600 text-white font-semibold rounded-md py-2 px-4 hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 hover:cursor-pointer"
+			>
+				Go to Login
+			</a>
+		} else {
+			<h1 class="text-2xl font-bold text-red-600 mb-4">{ title }</h1>
+			<p class="text-slate-600 dark:text-slate-300 mb-6">{ message }</p>
+			<a
+				href={ templ.URL("/login") }
+				class="mt-6 inline-block bg-slate-200 text-slate-800 font-semibold rounded-md py-2 px-4 hover:bg-slate-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-500 hover:cursor-pointer"
+			>
+				Return to Login
+			</a>
+		}
+	</div>
+}

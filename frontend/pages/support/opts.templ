@@ -1,0 +1,230 @@
+package support
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/pagination"
+	"qlikrasen/frontend/pkg/hubshell"
+	"qlikrasen/frontend/pkg/cards"
+	"qlikrasen/internal/pkg/stringutil"
+	"github.com/Rhymond/go-money"
+)
+
+func SupportHubTabs(profile database.GetStaffProfileRow) []hubshell.HubTab {
+	var tabs []hubshell.HubTab
+	tabs = append(tabs, hubshell.HubTab{Label: "Tickets", Key: "tickets", Icon: "fas fa-envelope"})
+
+	if profile.CanVerifyTutors {
+		tabs = append(tabs, hubshell.HubTab{Label: "Tutors", Key: "verifications", Icon: "fas fa-user-check"})
+	}
+
+	tabs = append(tabs, hubshell.HubTab{Label: "Live Rooms", Key: "rooms", Icon: "fas fa-video"})
+
+	if profile.CanRefundPayments {
+		tabs = append(tabs, hubshell.HubTab{Label: "Assignments", Key: "assignments", Icon: "fas fa-tasks"})
+		tabs = append(tabs, hubshell.HubTab{Label: "Bookings", Key: "bookings", Icon: "fas fa-calendar-alt"})
+		tabs = append(tabs, hubshell.HubTab{Label: "Classes", Key: "classes", Icon: "fas fa-chalkboard-teacher"})
+		tabs = append(tabs, hubshell.HubTab{Label: "Store", Key: "marketplace", Icon: "fas fa-store"})
+		tabs = append(tabs, hubshell.HubTab{Label: "Finances", Key: "finances", Icon: "fas fa-wallet"})
+	}
+
+	if profile.CanSettleDisputes {
+		tabs = append(tabs, hubshell.HubTab{Label: "Disputes", Key: "disputes", Icon: "fas fa-balance-scale"})
+	}
+
+	return tabs
+}
+
+templ VerifiedTutorsSearch(searchTerm string) {
+	<form
+		hx-get={ templ.URL("/support/verifications") }
+		hx-target="#hub-content"
+		hx-trigger="change, input changed delay:500ms"
+		hx-include="this"
+		hx-push-url="true"
+		class="flex gap-2 w-full sm:w-auto"
+	>
+		<input type="hidden" name="sub" value="verified"/>
+		<div>
+			@cards.SearchCard("/support/verifications?sub=verified", "#hub-content", searchTerm, "Search verified tutors...")
+		</div>
+	</form>
+}
+
+templ TutorVerificationsTable(tutors []database.ListPendingTutorApplicationsRow, currentPage, totalPages int, total int64) {
+	<div class="space-y-2 h-full flex flex-col">
+		<div class="flex justify-between items-center px-1">
+			<span class="text-[10px] font-black uppercase tracking-widest text-slate-400">
+				{ fmt.Sprintf("%d", total) } Pending Reviews
+			</span>
+		</div>
+		if len(tutors) == 0 {
+			@hubshell.HubEmptyState("All caught up!", "No pending tutor requests to review. Excellent work.", "", "")
+		} else {
+			<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
+				<table class="min-w-full divide-y dark:divide-slate-700">
+					<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10">
+						<tr>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Tutor Profile</th>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Submitted / Rate</th>
+							<th class="px-2 py-1 text-center text-[11px] font-black uppercase tracking-wider text-slate-500">Pending Subjects</th>
+							<th class="px-2 py-1 text-center text-[11px] font-black uppercase tracking-wider text-slate-500">Pending Docs</th>
+							<th class="px-2 py-1 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Actions</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-slate-900">
+						for _, tutor := range tutors {
+							<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
+								<td class="px-2 py-1">
+									<div class="flex items-center gap-2">
+										<div class="font-bold text-sm text-slate-900 dark:text-white">{ tutor.FirstName } { tutor.LastName }</div>
+										if tutor.ProfileStatus == database.TutoringTutorProfileStatusVerified {
+											<span class="text-[8px] bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">Active</span>
+										} else {
+											<span class="text-[8px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">New</span>
+										}
+									</div>
+									<div class="text-[11px] text-slate-500">{ tutor.Email.String }</div>
+								</td>
+								<td class="px-2 py-1">
+									<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
+										{ tutor.CreatedAt.Format("Jan 02, 2006") }
+									</div>
+									<div class="text-[10px] font-medium text-slate-500 mt-0.5">
+										{ stringutil.FormatMoney(tutor.HourlyRate, money.MWK) }/hr
+									</div>
+								</td>
+								<td class="px-2 py-1 text-center">
+									if tutor.PendingSubjects > 0 {
+										<span class="inline-flex items-center justify-center bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300 min-w-6 h-6 px-2 rounded-full text-xs font-bold">
+											{ fmt.Sprint(tutor.PendingSubjects) }
+										</span>
+									} else {
+										<span class="text-slate-300 dark:text-slate-600" title="All Subjects Reviewed"><i class="fas fa-check"></i></span>
+									}
+								</td>
+								<td class="px-2 py-1 text-center">
+									if tutor.PendingDocuments > 0 {
+										<span class="inline-flex items-center justify-center bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 min-w-6 h-6 px-2 rounded-full text-xs font-bold">
+											{ fmt.Sprint(tutor.PendingDocuments) }
+										</span>
+									} else {
+										<span class="text-slate-300 dark:text-slate-600" title="All Docs Reviewed"><i class="fas fa-check"></i></span>
+									}
+								</td>
+								<td class="px-2 py-1 text-right whitespace-nowrap">
+									<a
+										href={ templ.URL(fmt.Sprintf("/support/tutors/%s", tutor.UserID.String())) }
+										hx-get={ templ.URL(fmt.Sprintf("/support/tutors/%s", tutor.UserID.String())) }
+										hx-target="#content-area"
+										hx-push-url="true"
+										class="btn btn-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-sky-500 hover:text-sky-600 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold shadow-sm transition-all"
+									>
+										Review <i class="fas fa-arrow-right ml-1 text-[10px]"></i>
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if totalPages > 1 {
+			<div class="mt-auto pt-2">
+				@pagination.PaginationControls(totalPages, currentPage, "/support/verifications?sub=pending", "#hub-content")
+			</div>
+		}
+	</div>
+}
+
+templ VerifiedTutorsTable(tutors []database.ListVerifiedTutorsRow, currentPage, totalPages int, total int64, search string) {
+	<div class="space-y-2 h-full flex flex-col">
+		<div class="flex justify-between items-center px-1">
+			<span class="text-[10px] font-black uppercase tracking-widest text-slate-400">
+				{ fmt.Sprintf("%d", total) } Verified Tutors
+			</span>
+		</div>
+		if len(tutors) == 0 {
+			if search != "" {
+				@hubshell.HubEmptyState("No matching tutors", fmt.Sprintf("No verified tutors matched \"%s\".", search), "", "")
+			} else {
+				@hubshell.HubEmptyState("No verified tutors yet", "Approved tutors will appear here once their onboarding is finalized.", "", "")
+			}
+		} else {
+			<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
+				<table class="min-w-full divide-y dark:divide-slate-700">
+					<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10">
+						<tr>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Tutor Profile</th>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Rate / Rating</th>
+							<th class="px-2 py-1 text-center text-[11px] font-black uppercase tracking-wider text-slate-500">Verified Subjects</th>
+							<th class="px-2 py-1 text-center text-[11px] font-black uppercase tracking-wider text-slate-500">Verified Docs</th>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Joined</th>
+							<th class="px-2 py-1 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Actions</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-slate-900">
+						for _, tutor := range tutors {
+							<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
+								<td class="px-2 py-1">
+									<div class="flex items-center gap-2">
+										<div class="font-bold text-sm text-slate-900 dark:text-white">{ tutor.FirstName } { tutor.LastName }</div>
+										if tutor.AccountStatus == database.IdentityUserStatusBlocked {
+											<span class="text-[8px] bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">Blocked</span>
+										} else {
+											<span class="text-[8px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">Verified</span>
+										}
+										if tutor.OffersFreeTrials {
+											<span class="text-[8px] bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">Free Trial</span>
+										}
+									</div>
+									<div class="text-[11px] text-slate-500">{ tutor.Email.String }</div>
+								</td>
+								<td class="px-2 py-1">
+									<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
+										{ stringutil.FormatMoney(tutor.HourlyRate, money.MWK) }/hr
+									</div>
+									<div class="text-[10px] font-medium text-amber-600 dark:text-amber-400 mt-0.5">
+										<i class="fas fa-star text-[9px] mr-0.5"></i>
+										{ tutor.Rating }
+									</div>
+								</td>
+								<td class="px-2 py-1 text-center">
+									<span class="inline-flex items-center justify-center bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 min-w-6 h-6 px-2 rounded-full text-xs font-bold">
+										{ fmt.Sprint(tutor.VerifiedSubjects) }
+									</span>
+								</td>
+								<td class="px-2 py-1 text-center">
+									<span class="inline-flex items-center justify-center bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 min-w-6 h-6 px-2 rounded-full text-xs font-bold">
+										{ fmt.Sprint(tutor.VerifiedDocuments) }
+									</span>
+								</td>
+								<td class="px-2 py-1">
+									<div class="text-xs font-medium text-slate-600 dark:text-slate-400">
+										{ tutor.CreatedAt.Format("Jan 02, 2006") }
+									</div>
+								</td>
+								<td class="px-2 py-1 text-right whitespace-nowrap">
+									<a
+										href={ templ.URL(fmt.Sprintf("/support/tutors/%s", tutor.UserID.String())) }
+										hx-get={ templ.URL(fmt.Sprintf("/support/tutors/%s", tutor.UserID.String())) }
+										hx-target="#content-area"
+										hx-push-url="true"
+										class="btn btn-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-sky-500 hover:text-sky-600 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold shadow-sm transition-all"
+									>
+										Manage <i class="fas fa-arrow-right ml-1 text-[10px]"></i>
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if totalPages > 1 {
+			<div class="mt-auto pt-2">
+				@pagination.PaginationControls(totalPages, currentPage, fmt.Sprintf("/support/verifications?sub=verified&search=%s", search), "#hub-content")
+			</div>
+		}
+	</div>
+}

@@ -1,0 +1,24 @@
+{{define "subject"}}RESOLVED: {{.AppName}} System Recovered{{end}}
+
+{{define "plainBody"}}
+Good news. The system health monitor confirms that services have recovered as of {{.Time}}.
+{{end}}
+
+{{define "htmlBody"}}
+<!doctype html>
+<html>
+<head><meta name="viewport" content="width=device-width" /><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /></head>
+<body style="background-color: #f6f9fc; font-family: sans-serif; font-size: 14px; margin: 0; padding: 0;">
+    <div style="max-width: 580px; margin: 0 auto; padding: 20px;">
+        <table role="presentation" style="background: #ffffff; border-radius: 8px; width: 100%; border-top: 4px solid #10b981;">
+            <tr>
+                <td style="padding: 20px;">
+                    <h2 style="color: #10b981; margin-top: 0;">RESOLVED: System Recovered</h2>
+                    <p>The system health monitor confirms that all registered services are back online and healthy as of <strong>{{.Time}}</strong>.</p>
+                </td>
+            </tr>
+        </table>
+    </div>
+</body>
+</html>
+{{end}}

@@ -1,0 +1,477 @@
+package student
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/frontend/pkg/hubshell"
+	"github.com/google/uuid"
+	"qlikrasen/frontend/pkg/pagination"
+	"github.com/Rhymond/go-money"
+	"qlikrasen/frontend/pkg/cards"
+	"time"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+templ ClassGrid(results []database.SearchGroupClassesRow, currentUserID uuid.UUID) {
+	if len(results) == 0 {
+		<div class="col-span-full">
+			@hubshell.HubEmptyState("No classes found", "Try adjusting your filters or search terms.", "", "")
+		</div>
+	} else {
+		for idx := range results {
+			@ClassCard(results[idx], currentUserID)
+		}
+	}
+}
+
+templ ClassCard(c database.SearchGroupClassesRow, currentUserID uuid.UUID) {
+	{{ isMine := c.TutorID == currentUserID }}
+	<div
+		class={ "group flex flex-col bg-white dark:bg-slate-800 rounded-xl border p-2.5 transition-all duration-300 relative",
+		templ.KV("border-sky-300 dark:border-sky-600 shadow-md shadow-sky-500/10", isMine),
+		templ.KV("border-slate-200/80 dark:border-slate-700 hover:shadow-2xl hover:shadow-emerald-500/10 hover:border-emerald-300 dark:hover:border-emerald-600 hover:-translate-y-1", !isMine) }
+	>
+		if isMine {
+			<div class="absolute -top-3 -left-3 z-30 animate-in fade-in zoom-in duration-300">
+				<span class="bg-linear-to-tr from-sky-500 to-indigo-500 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-sky-500/30 border border-sky-300">
+					My Class
+				</span>
+			</div>
+		}
+		<div class="absolute -top-3 -right-3 z-30 animate-in fade-in zoom-in duration-300">
+			if c.CurrentEnrollment >= int64(c.MaxCapacity) {
+				<span
+					title="This class is currently at maximum capacity"
+					class="bg-rose-500 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-md"
+				>
+					Full
+				</span>
+			} else {
+				<span
+					title={ fmt.Sprintf("%d out of %d spots remaining", int64(c.MaxCapacity)-c.CurrentEnrollment, c.MaxCapacity) }
+					class="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest"
+				>
+					{ fmt.Sprint(int64(c.MaxCapacity) - c.CurrentEnrollment) } Spots Left
+				</span>
+			}
+		</div>
+		<div class="flex items-center gap-3 mb-4 border-b border-slate-100 dark:border-slate-700/50 pb-4">
+			<div class="w-10 h-10 rounded-full bg-linear-to-tr from-sky-500 to-indigo-500 shrink-0 flex items-center justify-center text-sm font-black text-white shadow-sm" title={ c.TutorName }>
+				{ string(c.TutorName[0]) }
+			</div>
+			<div class="flex-1 min-w-0">
+				<p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate" title={ c.TutorName }>{ c.TutorName }</p>
+				<div class="flex flex-wrap items-center gap-2 mt-0.5">
+					if c.SubjectName.Valid {
+						<span
+							class="text-sm font-semibold text-slate-900 dark:text-white truncate min-w-0"
+							title={ c.SubjectName.String }
+						>{ c.SubjectName.String }</span>
+					} else {
+						<span
+							class="text-sm font-semibold text-slate-600 dark:text-slate-400 italic truncate min-w-0"
+						>General Topic</span>
+					}
+					if c.ClassType == database.TutoringClassTypeWorkshop {
+						<span
+							class="text-[9px] font-bold px-1.5 py-0.5 bg-fuchsia-100 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300 rounded uppercase whitespace-nowrap"
+							title="Workshop"
+						>
+							Workshop
+						</span>
+					} else {
+						if c.SubjectName.Valid {
+							<span
+								class="text-[9px] font-bold px-1.5 py-0.5 bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 rounded uppercase whitespace-nowrap"
+								title={ fmt.Sprintf("Level: %s", string(c.Level.IdentityEducationLevel)) }
+							>
+								{ string(c.Level.IdentityEducationLevel) }
+							</span>
+						}
+					}
+				</div>
+			</div>
+		</div>
+		<div class="flex-1 mb-5">
+			<h3 class="text-lg font-black text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors mb-2 leading-tight line-clamp-2 wrap-break-word" title={ c.Title }>
+				{ c.Title }
+			</h3>
+			<p class="text-sm text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed wrap-break-word" title={ c.Description.String }>
+				if c.Description.Valid && c.Description.String != "" {
+					{ c.Description.String }
+				} else {
+					<span class="italic opacity-70">Join this interactive group class.</span>
+				}
+			</p>
+		</div>
+		<div class="mt-auto flex items-center justify-between gap-4">
+			<div class="min-w-0">
+				<p
+					class="text-lg font-black text-emerald-600 dark:text-emerald-400 truncate"
+					title={ stringutil.FormatMoney(c.Price, money.MWK) }
+				>
+					{ stringutil.FormatMoney(c.Price, money.MWK) }
+				</p>
+				<p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+					if c.ClassType == database.TutoringClassTypeWorkshop {
+						One-time
+					} else {
+						Per Month
+					}
+				</p>
+			</div>
+			<button
+				hx-get={ string(templ.URL(fmt.Sprintf("/marketplace/classes/%s", c.ClassID))) }
+				hx-target="#modal-area"
+				title="View class details and schedule"
+				class="btn py-2 px-4 bg-slate-900 hover:bg-emerald-600 dark:bg-white dark:hover:bg-emerald-500 text-white dark:text-slate-900 hover:text-white text-xs font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap shrink-0"
+			>
+				View
+			</button>
+		</div>
+	</div>
+}
+
+templ ClassDetailsOverlay(userTimezone string, c database.GetGroupClassDetailsRow, schedules []database.GetGroupClassSchedulesRow, enrollmentStatus database.NullTutoringEnrollmentStatus, isStudent, isMine bool) {
+	{{
+		modalTitle := "Monthly Subscription"
+		if c.ClassType == database.TutoringClassTypeWorkshop {
+			modalTitle = "Workshop Registration"
+		}
+	}}
+	@cards.ModalWrapper("class-details-modal", modalTitle) {
+		<header>
+			<div>
+				<h2 class="text-2xl font-black text-slate-900 dark:text-white mt-1">{ c.Title }</h2>
+				<p class="text-sm text-slate-500 font-medium">with { c.TutorName }</p>
+			</div>
+			<div class="text-right">
+				<p class="text-2xl font-black text-emerald-600 dark:text-emerald-400">{ stringutil.FormatMoney(c.Price, money.MWK) }</p>
+				<p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+					if c.ClassType == database.TutoringClassTypeWorkshop {
+						One-time Fee
+					} else {
+						Per Month
+					}
+				</p>
+			</div>
+		</header>
+		<section class="space-y-4">
+			<section>
+				<h4 class="text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest mb-3">About this Class</h4>
+				<p class="text-sm text-slate-600 dark:text-slate-300 text-wrap leading-relaxed whitespace-pre-line overflow-x-auto scrollbar-thin scrollbar-thumb-sky-700 scrollbar-track-sky-100">
+					if c.Description.Valid && c.Description.String != "" {
+						{ c.Description.String }
+					} else {
+						No description provided for this class.
+					}
+				</p>
+			</section>
+			<section class="p-2">
+				<h4 class="text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest mb-3">Weekly Schedule</h4>
+				<div class="grid grid-cols-2 gap-2">
+					for idx := range schedules {
+						{{ localDay, localTime := timeutil.ConvertWeeklySchedule(schedules[idx].DayOfWeek, schedules[idx].StartTime, c.Timezone, userTimezone) }}
+						<div class="flex items-center justify-between p-1 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-100 dark:border-slate-600/50">
+							<div class="flex items-center gap-3">
+								<div class="w-8 h-8 rounded-lg bg-white dark:bg-slate-800 flex items-center justify-center text-sky-600 shadow-sm">
+									<i class="fas fa-calendar-alt text-xs"></i>
+								</div>
+								<span class="text-sm font-bold text-slate-700 dark:text-slate-200">
+									{ localDay }
+								</span>
+							</div>
+							<div class="text-right">
+								<span class="text-xs font-black text-slate-900 dark:text-white">
+									{ localTime }
+								</span>
+								<span class="text-[10px] text-slate-500 ml-2">({ fmt.Sprint(schedules[idx].DurationMinutes) } mins)</span>
+							</div>
+						</div>
+					}
+				</div>
+			</section>
+		</section>
+		<div class="p-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-700/50 flex flex-col gap-4">
+			if isMine {
+				<div class="flex items-start gap-3 p-3 bg-sky-50 dark:bg-sky-900/20 rounded-xl border border-sky-100 dark:border-sky-800/50">
+					<i class="fas fa-chalkboard-teacher text-sky-500 mt-0.5"></i>
+					<p class="text-[11px] text-sky-700 dark:text-sky-400 leading-tight">
+						<strong>Your Class:</strong> You are the instructor for this class. You can manage it directly from your dashboard.
+					</p>
+				</div>
+				<div class="flex justify-end gap-3 mt-2">
+					<button
+						type="button"
+						onclick="document.getElementById('class-details-modal').remove()"
+						class="btn px-6 py-2.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-bold text-xs uppercase"
+					>Close</button>
+					<a
+						href={ templ.URL("/tutor/classes") }
+						hx-on::after-request="document.getElementById('class-details-modal').remove()"
+						class="btn bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-black py-2.5 px-8 rounded-xl shadow-lg active:scale-95 transition-all"
+					>Manage Class</a>
+				</div>
+			} else if enrollmentStatus.Valid && (enrollmentStatus.TutoringEnrollmentStatus == database.TutoringEnrollmentStatusActive || enrollmentStatus.TutoringEnrollmentStatus == database.TutoringEnrollmentStatusCancelling) {
+				<div class="flex items-start gap-3 p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl border border-emerald-100 dark:border-emerald-800/50">
+					<i class="fas fa-check-circle text-emerald-500 mt-0.5"></i>
+					<p class="text-[11px] text-emerald-700 dark:text-emerald-400 leading-tight">
+						<strong>Already Enrolled:</strong> You are currently an active member of this class. Check your schedule to see upcoming sessions.
+					</p>
+				</div>
+				<div class="flex justify-end gap-3 mt-2">
+					<button
+						type="button"
+						onclick="document.getElementById('class-details-modal').remove()"
+						class="btn px-6 py-2.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-bold text-xs uppercase"
+					>Close</button>
+					<a
+						href={ templ.URL("/student/classes") }
+						hx-on::after-request="document.getElementById('class-details-modal').remove()"
+						class="btn bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-black py-2.5 px-8 rounded-xl shadow-lg active:scale-95 transition-all"
+					>Go to My Classes</a>
+				</div>
+			} else if enrollmentStatus.Valid && enrollmentStatus.TutoringEnrollmentStatus == database.TutoringEnrollmentStatusSuspended {
+				<div class="flex items-start gap-3 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-100 dark:border-amber-800/50">
+					<i class="fas fa-exclamation-triangle text-amber-500 mt-0.5"></i>
+					<p class="text-[11px] text-amber-700 dark:text-amber-400 leading-tight">
+						<strong>Payment Required:</strong> Your enrollment is suspended due to an unpaid invoice. Please visit your classes dashboard to settle the balance and resume access.
+					</p>
+				</div>
+				<div class="flex justify-end gap-3 mt-2">
+					<button
+						type="button"
+						onclick="document.getElementById('class-details-modal').remove()"
+						class="btn px-6 py-2.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-bold text-xs uppercase"
+					>Close</button>
+					<a
+						href={ templ.URL("/student/classes") }
+						hx-on::after-request="document.getElementById('class-details-modal').remove()"
+						class="btn bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 font-black py-2.5 px-8 rounded-xl shadow-lg active:scale-95 transition-all"
+					>Go to My Classes</a>
+				</div>
+			} else if isStudent {
+				<div class="flex items-start gap-3 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-100 dark:border-amber-800/50">
+					<i class="fas fa-info-circle text-amber-500 mt-0.5"></i>
+					<p class="text-[11px] text-amber-700 dark:text-amber-400 leading-tight">
+						if c.ClassType == database.TutoringClassTypeWorkshop {
+							<strong>Workshop Notice:</strong> Enrolling will generate an invoice for { stringutil.FormatMoney(c.Price, money.MWK) } to secure your spot. This is a one-time payment for the entire workshop.
+						} else {
+							<strong>Subscription Notice:</strong> Enrolling will generate an invoice for { stringutil.FormatMoney(c.Price, money.MWK) } to secure your spot for the next 30 days. This class renews automatically, and you can cancel at any time.
+						}
+					</p>
+				</div>
+				<form hx-post={ fmt.Sprintf("/student/classes/%s/enroll", c.ClassID) } class="flex flex-col gap-4 p-2">
+					@cards.ModalFormFooter("Enroll Now", "Processing...")
+				</form>
+			} else {
+				<div class="flex items-start gap-3 p-3 bg-rose-50 dark:bg-rose-900/20 rounded-xl border border-rose-100 dark:border-rose-800/50">
+					<i class="fas fa-exclamation-circle text-rose-500 mt-0.5"></i>
+					<p class="text-[11px] text-rose-700 dark:text-rose-400 leading-tight">
+						<strong>Enrollment Restricted:</strong> Only students can enroll in classes. You are currently logged in with a non-student account.
+					</p>
+				</div>
+				<div
+					class="flex justify-end gap-3 mt-2"
+				>
+					<button
+						type="button"
+						onclick="document.getElementById('class-details-modal').remove()"
+						class="btn px-6 py-2.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 font-bold text-xs uppercase"
+					>Close</button>
+				</div>
+			}
+		</div>
+	}
+}
+
+templ StudentEnrollmentFilter(currentStatus string) {
+	<div class="flex items-center gap-2">
+		<div class="relative">
+			<select
+				id="class-status-filter"
+				name="status"
+				hx-get={ templ.URL("/student/classes") }
+				hx-target="#hub-content"
+				hx-push-url="true"
+				class="select select-sm select-bordered rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs"
+			>
+				<option value="" selected?={ currentStatus == "" }>All Classes</option>
+				<option value="active" selected?={ currentStatus == string(database.TutoringEnrollmentStatusActive) }>Active</option>
+				<option value="suspended" selected?={ currentStatus == string(database.TutoringEnrollmentStatusSuspended) }>Suspended</option>
+				<option value="completed" selected?={ currentStatus == string(database.TutoringClassStatusCompleted) }>Completed</option>
+				<option value="cancelled" selected?={ currentStatus == string(database.TutoringEnrollmentStatusCancelled) }>Cancelled</option>
+			</select>
+		</div>
+	</div>
+}
+
+templ StudentClassesPage(userTimezone string, enrollments []database.ListStudentActiveEnrollmentsRow, currentPage, totalPages int) {
+	<div class="space-y-4">
+		if len(enrollments) == 0 {
+			@hubshell.HubEmptyState("No active classes", "Explore the marketplace to find group classes that fit your schedule.", "", "")
+		} else {
+			<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+				for idx := range enrollments {
+					@EnrollmentCard(userTimezone, enrollments[idx])
+				}
+			</div>
+			if totalPages > 1 {
+				@pagination.PaginationControls(totalPages, currentPage, "/student/classes", "#content-area")
+			}
+		}
+	</div>
+}
+
+templ EnrollmentCard(userTimezone string, e database.ListStudentActiveEnrollmentsRow) {
+	<div
+		class="group bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-2 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 transition-all duration-200 flex flex-col sm:flex-row gap-2 items-start sm:items-center"
+	>
+		<div class="flex-1 min-w-0 w-full">
+			<div class="flex flex-wrap items-center gap-2.5 mb-2">
+				<span
+					title={ fmt.Sprintf("Current Status: %s", string(e.EnrollmentStatus)) }
+					class={ "px-2.5 py-1 text-[8px] font-black uppercase tracking-wider rounded-md",
+					templ.KV("bg-slate-100 text-slate-700 dark:bg-slate-800/50 dark:text-slate-400", e.ClassStatus == database.TutoringClassStatusCompleted || e.EnrollmentStatus == database.TutoringEnrollmentStatusCancelled || e.EnrollmentStatus == database.TutoringEnrollmentStatusCancelling),
+					templ.KV("bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400", e.ClassStatus != database.TutoringClassStatusCompleted && (e.EnrollmentStatus == database.TutoringEnrollmentStatusActive || (e.EnrollmentStatus == database.TutoringEnrollmentStatusSuspended && e.InvoiceStatus.Valid && e.InvoiceStatus.PaymentsInvoiceStatus == database.PaymentsInvoiceStatusPaid))),
+					templ.KV("bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400", e.ClassStatus != database.TutoringClassStatusCompleted && e.EnrollmentStatus == database.TutoringEnrollmentStatusSuspended && (!e.InvoiceStatus.Valid || e.InvoiceStatus.PaymentsInvoiceStatus == database.PaymentsInvoiceStatusPaid)) }
+				>
+					if e.ClassStatus == database.TutoringClassStatusCompleted {
+						Completed
+					} else if e.EnrollmentStatus == database.TutoringEnrollmentStatusSuspended {
+						if e.InvoiceStatus.Valid && e.InvoiceStatus.PaymentsInvoiceStatus == database.PaymentsInvoiceStatusPaid {
+							Suspended
+						} else {
+							Pending Payment
+						}
+					} else {
+						{ string(e.EnrollmentStatus) }
+					}
+				</span>
+				<span class="text-[10px] text-slate-400 dark:text-slate-500 font-bold tracking-wide flex items-center gap-1.5 whitespace-nowrap" title="Original Enrollment Date">
+					<i class="fas fa-calendar-check opacity-70"></i>
+					Enrolled: { timeutil.FormatToUserTimezone(e.EnrolledAt, userTimezone, "Jan 02, 2006") }
+				</span>
+			</div>
+			<h3 class="font-black text-slate-900 dark:text-white text-md truncate mb-1.5 flex items-center gap-2" title={ e.Title }>
+				{ e.Title }
+				if e.ClassType == database.TutoringClassTypeWorkshop {
+					<span class="text-[8px] font-bold px-1.5 py-0.5 bg-fuchsia-100 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300 rounded uppercase whitespace-nowrap">Workshop</span>
+				}
+			</h3>
+			<div class="flex flex-wrap items-center text-sm font-medium text-slate-500 dark:text-slate-400 gap-x-4 gap-y-2">
+				<span class="flex items-center gap-1.5 min-w-0" title={ fmt.Sprintf("Instructor: %s", e.TutorName) }>
+					<i class="fas fa-chalkboard-teacher text-slate-400 dark:text-slate-500 shrink-0"></i>
+					<span class="truncate">{ e.TutorName }</span>
+				</span>
+				<span class="hidden sm:block text-slate-300 dark:text-slate-600">•</span>
+				<span class="flex items-center gap-1.5 shrink-0" title="Enrollment Fee">
+					<i class="fas fa-money-bill-wave text-slate-400 dark:text-slate-500 shrink-0"></i>
+					<span>
+						{ stringutil.FormatMoney(e.Price, money.MWK) }
+						if e.ClassType == database.TutoringClassTypeRecurring {
+							<span class="text-xs opacity-70">/ month</span>
+						}
+					</span>
+				</span>
+			</div>
+		</div>
+		<div class="flex items-center justify-end w-full sm:w-auto shrink-0 border-t sm:border-t-0 sm:border-l border-slate-100 dark:border-slate-700/80 pt-4 sm:pt-0 sm:pl-2">
+			if e.EnrollmentStatus == database.TutoringEnrollmentStatusSuspended && e.InvoiceID.Valid && e.InvoiceCreatedAt.Valid && (!e.InvoiceStatus.Valid || e.InvoiceStatus.PaymentsInvoiceStatus != database.PaymentsInvoiceStatusPaid) {
+				<button
+					hx-get={ templ.URL(fmt.Sprintf("/payments/modal/%s/%s", e.InvoiceID.UUID.String(), e.InvoiceCreatedAt.Time.Format(time.RFC3339Nano))) }
+					hx-target="#modal-area"
+					title="Pay Now"
+					class="btn btn-primary w-full sm:w-auto text-sm rounded-xl px-4 py-2"
+				>
+					<i class="fas fa-credit-card mr-1.5"></i>
+				</button>
+			} else if e.ClassStatus != database.TutoringClassStatusCompleted && (e.EnrollmentStatus == database.TutoringEnrollmentStatusSuspended || e.EnrollmentStatus == database.TutoringEnrollmentStatusCancelled || e.EnrollmentStatus == database.TutoringEnrollmentStatusCancelling) {
+				if e.ClassType == database.TutoringClassTypeRecurring {
+					<button
+						hx-get={ templ.URL(fmt.Sprintf("/student/classes/%s/reenroll-modal", e.ClassID.String())) }
+						hx-target="#modal-area"
+						title="Resume this enrollment"
+						class="btn bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm w-full sm:w-auto rounded-xl shadow-sm shadow-emerald-500/10 active:scale-95 transition-all whitespace-nowrap px-4 py-2"
+					>
+						<i class="fas fa-undo"></i>
+					</button>
+				}
+			} else {
+				<div class="flex gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+					<button
+						hx-get={ templ.URL(fmt.Sprintf("/student/classes/%s/sessions", e.ClassID.String())) }
+						hx-target="#content-area"
+						hx-push-url="true"
+						title="View class sessions"
+						class="btn btn-secondary text-xs font-bold rounded-lg px-4 py-2 flex-1 sm:flex-none"
+					>
+						<i class="fas fa-list"></i>
+					</button>
+					if e.ClassType == database.TutoringClassTypeRecurring && e.ClassStatus != database.TutoringClassStatusCompleted && e.EnrollmentStatus != database.TutoringEnrollmentStatusCancelled && e.EnrollmentStatus != database.TutoringEnrollmentStatusCancelling {
+						<button
+							hx-get={ templ.URL(fmt.Sprintf("/student/classes/%s/unenroll-modal?class_title=%s", e.EnrollmentID.String(), e.Title)) }
+							hx-target="#modal-area"
+							title="Cancel subscription"
+							class="btn bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-700 text-rose-600 dark:text-rose-400 dark:hover:bg-rose-900/30 dark:hover:text-rose-300 text-sm font-bold w-full sm:w-auto rounded-xl transition-all shadow-sm active:scale-95 whitespace-nowrap px-4 py-2"
+						>
+							<i class="fas fa-times"></i>
+						</button>
+					}
+				</div>
+			}
+		</div>
+	</div>
+}
+
+templ UnenrollConfirmationModal(enrollmentID uuid.UUID, classTitle string) {
+	@cards.ModalWrapper("unenroll-modal", "") {
+		<div class="p-4 text-center">
+			<div class="w-16 h-16 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+				<i class="fas fa-user-minus text-red-600 text-2xl"></i>
+			</div>
+			<h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Unenroll from Class?</h3>
+			<p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+				You are about to leave <span class="font-bold text-slate-800 dark:text-slate-200">"{ classTitle }"</span>. 
+				Your enrollment will be cancelled immediately, and you will lose access to future sessions.
+			</p>
+			<form
+				hx-put={ templ.URL(fmt.Sprintf("/student/classes/%s/unenroll", enrollmentID.String())) }
+				hx-target="#modal-area"
+				class="flex flex-col gap-3"
+			>
+				@cards.ModalFormFooter("Confirm", "Processing...")
+			</form>
+		</div>
+	}
+}
+
+templ ReEnrollConfirmationModal(classID uuid.UUID, classTitle string, price string, status database.TutoringEnrollmentStatus) {
+	@cards.ModalWrapper("re-enroll-modal", "") {
+		<div class="p-5 text-center">
+			<div class="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center mx-auto mb-4">
+				<i class="fas fa-undo text-emerald-600 text-2xl"></i>
+			</div>
+			<h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Re-enroll in Class?</h3>
+			<p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+				Welcome back! You are about to resume your enrollment for <span class="font-bold text-slate-800 dark:text-slate-200">"{ classTitle }"</span>. 
+				<br/>
+				<br/>
+				if status == database.TutoringEnrollmentStatusCancelling {
+					Your enrollment will continue without interruption.
+				} else {
+					A new invoice for <span class="font-bold text-emerald-600 dark:text-emerald-400">{ price }</span> will be generated. 
+					<strong class="text-rose-500 dark:text-rose-400">It must be paid today to restore your access.</strong>
+				}
+			</p>
+			<form
+				hx-put={ templ.URL(fmt.Sprintf("/student/classes/%s/reenroll", classID.String())) }
+				hx-target="#modal-area"
+				class="flex flex-col gap-3"
+			>
+				@cards.ModalFormFooter("Confirm", "Processing...")
+			</form>
+		</div>
+	}
+}

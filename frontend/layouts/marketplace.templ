@@ -1,0 +1,131 @@
+package layouts
+
+import (
+	"qlikrasen/frontend/pkg/topbar"
+	"qlikrasen/frontend/pkg/toast"
+	"qlikrasen/internal/pkg/stringutil"
+	"strings"
+)
+
+templ MarketplaceLayout(name, userRole, activeTab, flashMsg, flashType string) {
+	<!DOCTYPE html>
+	<html lang="en" class="h-dvh mx-auto max-w-[1440px] bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-300">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width,initial-scale=1"/>
+			<title>{ name } | Marketplace</title>
+			<link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico?v=1"/>
+			<link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png"/>
+			<link rel="icon" type="image/png" sizes="32x32" href="/assets/images/favicon-32x32.png"/>
+			<link rel="icon" type="image/png" sizes="16x16" href="/assets/images/favicon-16x16.png"/>
+			<link rel="manifest" href="/assets/images/site.webmanifest"/>
+			<link href="/assets/css/output.css" rel="stylesheet"/>
+			<link rel="stylesheet" href="/assets/fontawesome/css/all.min.css"/>
+			<script src="/assets/js/htmx.min.js"></script>
+			<script src="/assets/js/htmx-ext-ws.js"></script>
+			<script>
+				if (
+					localStorage.theme === "dark" ||
+					(!("theme" in localStorage) &&
+						window.matchMedia("(prefers-color-scheme: dark)").matches)
+				) {
+					document.documentElement.classList.add("dark");
+				} else {
+					document.documentElement.classList.remove("dark");
+				}
+			</script>
+		</head>
+		<body class="font-sans text-slate-900 dark:text-slate-100 flex flex-col">
+			<nav class="fixed top-0 z-10 w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+				<div class="max-w-[1440px] mx-auto px-4 h-16 flex items-center justify-between">
+					<div class="flex items-center gap-4">
+						<a
+							href={ templ.URL("/dashboard/" + userRole) }
+							class="font-black text-xl sm:text-2xl tracking-tighter text-sky-600"
+						>
+							{ stringutil.CapitaliseString(userRole) }
+						</a>
+						<div class="hidden md:flex items-center h-full">
+							for _, tab := range stringutil.GetMarketplaceTabs(userRole) {
+								<a
+									href={ templ.URL("/marketplace/" + tab) }
+									class={ "h-16 flex items-center px-4 text-sm font-bold border-b-2 transition-all ", templ.KV("border-sky-600 text-sky-600", activeTab == tab), templ.KV("border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300", activeTab != tab) }
+								>
+									if strings.TrimSpace(tab) == "" {
+										Explore
+									} else {
+										{ stringutil.CapitaliseString(tab) }
+									}
+								</a>
+							}
+						</div>
+					</div>
+					@topbar.TopBar()
+				</div>
+			</nav>
+			<div id="toast-container" class="fixed top-4 right-4 z-15 flex flex-col gap-3 w-full max-w-sm pointer-events-none">
+				@toast.Toast(flashMsg, flashType)
+			</div>
+			<main id="content-area" class="grow pt-16 w-full mx-auto">
+				{ children... }
+			</main>
+			<div id="modal-area"></div>
+			<script>
+				document.addEventListener("DOMContentLoaded", () => {
+					document.body.addEventListener("click", (e) => {
+						const categoryLink = e.target.closest(".category-link");
+						if (!categoryLink) return;
+
+						document.querySelectorAll(".category-link").forEach((link) => {
+							link.classList.remove(
+								"bg-sky-50",
+								"dark:bg-sky-500/10",
+								"text-sky-700",
+								"dark:text-sky-400",
+							);
+							link.classList.add(
+								"text-slate-600",
+								"dark:text-slate-400",
+								"hover:bg-slate-50",
+								"dark:hover:bg-slate-700/50",
+								"hover:text-slate-900",
+								"dark:hover:text-slate-200",
+							);
+						});
+
+						categoryLink.classList.remove(
+							"text-slate-600",
+							"dark:text-slate-400",
+							"hover:bg-slate-50",
+							"dark:hover:bg-slate-700/50",
+							"hover:text-slate-900",
+							"dark:hover:text-slate-200",
+						);
+						categoryLink.classList.add(
+							"bg-sky-50",
+							"dark:bg-sky-500/10",
+							"text-sky-700",
+							"dark:text-sky-400",
+						);
+					});
+
+					document.body.addEventListener("htmx:beforeRequest", (e) => {
+						if (e.detail.target.id === "marketplace-grid-container") {
+							const content = document.querySelector(".grid-content");
+							if (content)
+								content.classList.add("opacity-50", "pointer-events-none");
+						}
+					});
+
+					document.body.addEventListener("htmx:afterSettle", (e) => {
+						if (e.detail.target.id === "marketplace-grid-container") {
+							const content = document.querySelector(".grid-content");
+							if (content)
+								content.classList.remove("opacity-50", "pointer-events-none");
+						}
+					});
+				});
+			</script>
+		</body>
+	</html>
+}

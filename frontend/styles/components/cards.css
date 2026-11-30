@@ -1,0 +1,106 @@
+@layer components {
+  .custom-scrollbar {
+    @apply scrollbar-thin scrollbar-thumb-sky-700 scrollbar-track-sky-100;
+  }
+  .card {
+    @apply rounded-xl bg-white dark:bg-slate-800
+           border border-slate-200 dark:border-slate-700
+           shadow-sm overflow-hidden;
+  }
+
+  .card-body {
+    @apply flex flex-auto flex-col p-4 gap-2;
+  }
+
+  .card-title {
+    @apply text-lg font-semibold text-slate-800 dark:text-slate-100;
+  }
+
+  .card-actions {
+    @apply flex items-center justify-end gap-2 mt-4;
+  }
+
+  .badge {
+    @apply inline-flex items-center justify-center
+           rounded-full px-2.5 py-0.5
+           text-xs font-semibold
+           border border-transparent;
+  }
+
+  .badge-sm {
+    @apply text-[11px] px-2 py-0.5;
+  }
+
+  .btn-circle {
+    @apply rounded-full p-2 aspect-square;
+  }
+
+  .btn-xs {
+    @apply text-xs px-2 py-1;
+  }
+
+  .btn-sm {
+    @apply text-sm px-3 py-1.5;
+  }
+
+  .badge-success {
+    @apply bg-emerald-600 text-white border-emerald-600;
+  }
+
+  .badge-warning {
+    @apply bg-amber-500 text-white border-amber-500;
+  }
+
+  .badge-danger,
+  .badge-error {
+    @apply bg-rose-600 text-white border-rose-600;
+  }
+
+  .badge-info {
+    @apply bg-sky-600 text-white border-sky-600;
+  }
+
+  .badge-outline {
+    @apply bg-transparent;
+  }
+
+  .badge-outline.badge-warning {
+    @apply text-amber-600 border-amber-500;
+  }
+  .badge-outline.badge-error {
+    @apply text-rose-600 border-rose-600;
+  }
+  .badge-outline.badge-danger {
+    @apply text-rose-600 border-rose-600;
+  }
+
+  .table {
+    @apply w-full text-sm text-slate-700 dark:text-slate-200;
+  }
+
+  .table th {
+    @apply px-4 py-2 text-left font-semibold;
+  }
+
+  .table td {
+    @apply px-4 py-2;
+  }
+
+  .text-muted-foreground {
+    @apply text-slate-500 dark:text-slate-400;
+  }
+
+  dialog::backdrop {
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(4px);
+  }
+
+  dialog:not([open]) {
+    display: none;
+  }
+
+  .overflow-y-auto {
+    scrollbar-width: thin;
+    scrollbar-color: theme("colors.slate.300") transparent;
+  }
+}

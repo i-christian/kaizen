@@ -1,0 +1,195 @@
+package users
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/pagination"
+	"qlikrasen/frontend/pkg/cards"
+)
+
+templ UserSearch(searchTerm, currentRole string) {
+	<form
+		hx-get={ templ.URL("/admin/users") }
+		hx-target="#content-area"
+		hx-trigger="change, input changed delay:300ms"
+		hx-push-url="true"
+		class="flex gap-2 w-full sm:w-auto"
+	>
+		<div>
+			@cards.SearchCard("/admin/users", "#user-list", searchTerm, "Search by name...")
+		</div>
+		<select
+			name="role"
+			class="w-fit select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs capitalize hover:cursor-pointer"
+		>
+			<option value="">All Roles</option>
+			for _, r := range []string{
+				string(database.IdentityUserRoleAdmin),
+				string(database.IdentityUserRoleTutor),
+				string(database.IdentityUserRoleStudent),
+				string(database.IdentityUserRoleSupport),
+			} {
+				<option value={ r } selected?={ currentRole == r }>{ r }</option>
+			}
+		</select>
+	</form>
+}
+
+templ UserRow(user database.ListUsersRow, oobSwap string) {
+	<tr
+		id={ fmt.Sprintf("user-row-%s", user.UserID) }
+		class="hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+		if oobSwap != "" {
+			hx-swap-oob={ oobSwap }
+		}
+	>
+		<td class="px-2 py-1.5 font-bold text-sm whitespace-nowrap">
+			{ user.FirstName + " " + user.LastName }
+		</td>
+		<td class="px-2 py-1.5 text-slate-600 dark:text-slate-400 text-sm whitespace-nowrap">
+			{ user.Email }
+		</td>
+		<td class="px-2 py-1.5 text-sm whitespace-nowrap">
+			if user.Status == database.IdentityUserStatusBlocked {
+				<span class="px-2 py-1 text-xs rounded font-semibold bg-red-100 text-red-700">Blocked</span>
+			} else if user.Status == database.IdentityUserStatusOnline {
+				<span class="px-2 py-1 text-xs rounded font-semibold bg-green-100 text-green-700">Online</span>
+			} else {
+				<span class="px-2 py-1 text-xs rounded font-semibold bg-gray-100 text-gray-700">Offline</span>
+			}
+		</td>
+		<td class="px-2 py-1.5 text-sm whitespace-nowrap text-slate-500 font-medium">
+			{ user.Timezone }
+		</td>
+		<td class="px-2 py-1.5 text-sm capitalize whitespace-nowrap">
+			<div class="inline-flex items-center gap-1.5">
+				<span>{ string(user.Role) }</span>
+				if user.Role == database.IdentityUserRoleTutor {
+					if user.TutorStatus.Valid && user.TutorStatus.TutoringTutorProfileStatus == database.TutoringTutorProfileStatusVerified {
+						<span
+							class="px-1.5 py-0.5 text-[8px] rounded font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+							title="Verified Tutor"
+						>
+							Verified
+						</span>
+					} else {
+						<span
+							class="px-1.5 py-0.5 text-[8px] rounded font-bold uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+							title="Tutor profile not yet verified"
+						>
+							Unverified
+						</span>
+					}
+				}
+			</div>
+		</td>
+		<td class="px-2 py-1.5 text-right text-sm whitespace-nowrap">
+			if user.Role != database.IdentityUserRoleAdmin {
+				<div class="inline-flex gap-2">
+					<button
+						class="btn btn-warning btn-sm p-1.5 hover:cursor-pointer"
+						hx-get={ templ.URL("/admin/users/" + user.UserID.String() + "/edit") }
+						hx-target="#modal-area"
+						title="Edit user"
+					>
+						<i class="fas fa-pen-to-square"></i>
+					</button>
+					if user.Status != database.IdentityUserStatusBlocked {
+						<button
+							class="btn btn-danger btn-sm p-1.5 hover:cursor-pointer"
+							hx-put={ templ.URL("/admin/users/block/" + user.UserID.String() + "/block") }
+							title="block"
+						>
+							<i class="fas fa-ban"></i>
+						</button>
+					} else {
+						<button
+							class="btn btn-success btn-sm p-1.5 hover:cursor-pointer"
+							hx-put={ templ.URL("/admin/users/block/" + user.UserID.String() + "/offline") }
+							title="unblock"
+						>
+							<i class="fas fa-unlock"></i>
+						</button>
+					}
+					<button
+						class="btn btn-outline-danger btn-sm p-1.5 hover:cursor-pointer"
+						hx-get={ templ.URL("/admin/users/" + user.UserID.String() + "/delete") }
+						hx-target="#modal-area"
+						title="delete"
+					>
+						<i class="fas fa-trash"></i>
+					</button>
+				</div>
+			}
+		</td>
+	</tr>
+}
+
+templ UserRows(users []database.ListUsersRow, nextCursor, search, role string) {
+	for idx := range users {
+		@UserRow(users[idx], "")
+	}
+	if nextCursor != "" {
+		<tr id="load-more-users">
+			<td colspan="7" class="text-center py-1">
+				@pagination.LoadMoreButton(
+					string(templ.URL(fmt.Sprintf("/admin/users?cursor=%s&search=%s&role=%s", nextCursor, search, role))),
+					"#load-more-users",
+				)
+			</td>
+		</tr>
+	}
+}
+
+templ UserList(userList []database.ListUsersRow, searchTerm, currentRole string, totalUsers int64, nextCursor string) {
+	<section
+		id="user-list"
+		class="mx-auto p-4 space-y-4 animate-in fade-in duration-200"
+	>
+		<header class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+			<div class="flex-shrink-0">
+				<h2 class="text-2xl font-bold text-slate-800 dark:text-slate-100">
+					Users
+					<span class="font-semibold text-md text-slate-500">
+						({ fmt.Sprintf("%d", totalUsers) })
+					</span>
+				</h2>
+			</div>
+			<div class="flex items-center justify-between gap-2 w-auto">
+				@UserSearch(searchTerm, currentRole)
+				<button
+					hx-get={ templ.URL("/admin/users/create-support") }
+					hx-target="#modal-area"
+					title="Add support user"
+					class="btn btn-primary shadow-sm"
+				>
+					<i class="fas fa-user-plus mr-2 text-xs"></i>
+					<span class="hidden sm:inline text-sm font-bold">Add Support</span>
+				</button>
+			</div>
+		</header>
+		<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+			<table class="min-w-full divide-y dark:divide-slate-700">
+				<thead class="bg-slate-50 dark:bg-slate-800 sticky top-0 z-5">
+					<tr>
+						<th class="px-2 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Name</th>
+						<th class="px-2 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Email</th>
+						<th class="px-2 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Status</th>
+						<th class="px-2 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Timezone</th>
+						<th class="px-2 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Role</th>
+						<th class="px-2 py-2 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Actions</th>
+					</tr>
+				</thead>
+				<tbody id="users-tbody" class="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-slate-900">
+					if len(userList) == 0 {
+						<tr class="text-center py-10 text-slate-400 italic text-sm">
+							<td colspan="6">No users found.</td>
+						</tr>
+					} else {
+						@UserRows(userList, nextCursor, searchTerm, currentRole)
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+}

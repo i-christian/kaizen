@@ -1,0 +1,1602 @@
+package meetings
+
+type RoomProps struct {
+	RoomName    string `json:"roomName"`
+	SubjectName string `json:"subjectName"`
+	UserName    string `json:"userName"`
+	UserRole    string `json:"role"`
+	CanPublish  bool   `json:"can_publish"`
+	StartMuted  bool   `json:"start_muted"`
+	IsAdmin     bool   `json:"is_admin"`
+	LiveKitURL  string `json:"liveKitURL"`
+	Token       string `json:"token"`
+}
+
+templ RoomView(props RoomProps) {
+	<!DOCTYPE html>
+	<html
+		lang="en"
+		class="h-dvh mx-auto max-w-[1440px] bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-300"
+	>
+		<head>
+			<meta charset="utf-8"/>
+			<meta
+				name="viewport"
+				content="width=device-width,initial-scale=1"
+			/>
+			<title>{ props.SubjectName }</title>
+			<link href="/assets/css/output.css" rel="stylesheet"/>
+			<link rel="stylesheet" href="/assets/fontawesome/css/all.min.css"/>
+			<script src="/assets/js/livekit-client.umd.min.js"></script>
+			<script>
+				if (
+					localStorage.theme === "dark" ||
+					(!("theme" in localStorage) &&
+						window.matchMedia("(prefers-color-scheme: dark)").matches)
+				) {
+					document.documentElement.classList.add("dark");
+				} else {
+					document.documentElement.classList.remove("dark");
+				}
+			</script>
+		</head>
+		<body class="h-dvh mx-auto w-dvw max-w-[1440px] m-0 p-2.5 overflow-hidden antialiased font-sans relative">
+			<div
+				id="toast-container"
+				class="fixed top-4 right-4 z-30 flex flex-col gap-3 pointer-events-none"
+			></div>
+			<main
+				id="main-stage"
+				class="absolute inset-0 z-0 flex items-center justify-center transition-all duration-300"
+			></main>
+			<header
+				id="meet-header"
+				class="absolute top-4 left-4 z-10 flex items-center gap-3 bg-white/80 dark:bg-slate-900/60 backdrop-blur-md border border-slate-200 dark:border-white/10 px-4 py-2 rounded-2xl shadow-lg transition-opacity duration-500 opacity-0 pointer-events-none"
+			>
+				<h2 class="text-slate-800 dark:text-white font-bold text-sm tracking-wide">{ props.SubjectName }</h2>
+				<div class="w-px h-4 bg-slate-300 dark:bg-white/20"></div>
+				<div
+					class="flex items-center gap-1 text-emerald-500 dark:text-emerald-400"
+					title="End-to-End Encrypted"
+				>
+					<i class="fas fa-shield-alt text-[11px]"></i>
+				</div>
+				<div class="w-px h-4 bg-slate-300 dark:bg-white/20"></div>
+				<div class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 text-xs font-bold">
+					<i class="fas fa-users text-[11px] text-sky-500 dark:text-sky-400"></i>
+					<span id="participant-count-badge">1</span>
+				</div>
+			</header>
+			<section
+				id="pre-join-screen"
+				class="fixed inset-0 z-20 bg-white/95 dark:bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-4 transition-opacity duration-500"
+			>
+				<div class="w-full max-w-md bg-white/90 dark:bg-slate-900/80 border border-slate-200 dark:border-white/10 rounded-2xl p-3 shadow-2xl backdrop-blur-xl">
+					<div class="mb-4 text-center">
+						<h1 class="text-xl font-bold text-slate-900 dark:text-white tracking-tight mb-2">{ props.SubjectName }</h1>
+						<div class="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-full">
+							<i class="fas fa-shield-alt text-emerald-500 dark:text-emerald-400 text-[8px]"></i>
+							<span
+								class="text-[8px] text-emerald-600 dark:text-emerald-400 font-bold tracking-widest uppercase"
+							>End-to-End Encrypted</span>
+						</div>
+					</div>
+					<div
+						class="aspect-video rounded-xl overflow-hidden mb-5 border border-slate-200 dark:border-white/5 relative shadow-inner bg-slate-100 dark:bg-slate-950"
+					>
+						<video
+							id="preview-video"
+							class="w-full h-full object-cover transform scale-x-[-1]"
+							autoplay
+							playsinline
+							muted
+						></video>
+						<div id="preview-placeholder" class="absolute inset-0 flex items-center justify-center bg-slate-100/80 dark:bg-slate-900/50 text-slate-400 dark:text-slate-500 backdrop-blur-sm">
+							<i class="fas fa-video-slash text-2xl"></i>
+						</div>
+					</div>
+					if props.CanPublish {
+						<div class="space-y-4 mb-6">
+							<div class="flex flex-col gap-1.5">
+								<label
+									class="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider"
+								>Camera</label>
+								<select
+									id="camera-select"
+									class="bg-slate-50 dark:bg-slate-950/50 border border-slate-300 dark:border-white/10 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all w-full"
+								></select>
+							</div>
+							<div class="flex flex-col gap-1.5">
+								<label
+									class="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider"
+								>Microphone</label>
+								<select
+									id="mic-select"
+									class="bg-slate-50 dark:bg-slate-950/50 border border-slate-300 dark:border-white/10 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all w-full"
+								></select>
+							</div>
+						</div>
+					}
+					<div class="flex gap-3">
+						<button
+							id="cancel-btn"
+							title="Cancel"
+							class="flex-1 btn btn-danger text-sm"
+						>
+							<i class="fas fa-ban ml-1 text-xs"></i>
+							<span class="hidden sm:inline">Cancel</span>
+						</button>
+						<button
+							id="join-btn"
+							title="Join Meeting"
+							class="flex-[2] btn btn-primary text-sm py-2"
+						>
+							<span class="hidden sm:inline">Join</span>
+							<i class="fas fa-arrow-right ml-1 text-xs"></i>
+						</button>
+					</div>
+				</div>
+			</section>
+			<div
+				id="filmstrip-container"
+				class="absolute left-4 right-4 top-15 h-16 sm:h-24 z-10 flex flex-row items-center pointer-events-none opacity-0 transition-opacity duration-500"
+			>
+				<button
+					id="scroll-left-btn"
+					class="absolute -left-2 z-15 w-8 h-8 bg-white/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-white rounded-full flex items-center justify-center shadow-lg transition-all opacity-0 pointer-events-none pointer-events-auto backdrop-blur-md"
+				>
+					<i class="fas fa-chevron-left text-xs"></i>
+				</button>
+				<div
+					id="filmstrip"
+					class="w-full h-full overflow-x-auto scroll-smooth scrollbar-hide flex flex-row gap-3 px-8 py-2 pointer-events-auto"
+					style="-webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent); mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);"
+				></div>
+				<button
+					id="scroll-right-btn"
+					class="absolute -right-2 z-15 w-8 h-8 bg-white/90 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-white rounded-full flex items-center justify-center shadow-lg transition-all opacity-0 pointer-events-none pointer-events-auto backdrop-blur-md"
+				>
+					<i class="fas fa-chevron-right text-xs"></i>
+				</button>
+			</div>
+			<footer
+				id="meet-footer"
+				class="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 pointer-events-auto w-max max-w-[90vw] transition-opacity duration-500 opacity-0"
+			>
+				<section class="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 bg-white/80 dark:bg-slate-900/70 backdrop-blur-2xl border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl">
+					if props.CanPublish {
+						<button
+							id="toggle-mic"
+							title="Toggle Mic"
+							class="btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center transition-all border border-transparent"
+						>
+							<i class="fas fa-microphone text-sm sm:text-base"></i>
+						</button>
+						<button
+							id="toggle-cam"
+							title="Toggle Camera"
+							class="btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center transition-all border border-transparent"
+						>
+							<i class="fas fa-video text-sm sm:text-base"></i>
+						</button>
+						<div class="w-px h-6 sm:h-8 bg-slate-200 dark:bg-white/10 mx-0.5 sm:mx-1"></div>
+						<button
+							id="toggle-screen"
+							title="Share Screen"
+							class="btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-600/90 hover:bg-sky-500 text-white flex items-center justify-center transition-all shadow-lg shadow-sky-500/20"
+						>
+							<i class="fas fa-desktop text-sm sm:text-base"></i>
+						</button>
+						<div class="w-px h-6 sm:h-8 bg-slate-200 dark:bg-white/10 mx-0.5 sm:mx-1"></div>
+					}
+					<button
+						id="toggle-fullscreen"
+						title="Fullscreen"
+						class="btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center transition-all border border-transparent"
+					>
+						<i class="fas fa-expand text-sm sm:text-base"></i>
+					</button>
+					<div class="w-px h-6 sm:h-8 bg-slate-200 dark:bg-white/10 mx-0.5 sm:mx-1"></div>
+					<button
+						id="toggle-chat-btn"
+						onclick="toggleChat()"
+						title="Open Chat"
+						class="btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center transition-all border border-transparent relative"
+					>
+						<i class="fas fa-comment-dots text-sm sm:text-base"></i>
+						<span id="chat-badge" class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border border-slate-200 dark:border-slate-900 hidden"></span>
+					</button>
+					if props.IsAdmin {
+						<div class="w-px h-6 sm:h-8 bg-slate-200 dark:bg-white/10 mx-0.5 sm:mx-1"></div>
+						<button
+							onclick="document.getElementById('broadcast-modal').showModal()"
+							title="Broadcast"
+							class="btn px-3 sm:px-4 h-9 sm:h-10 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-white text-sm font-medium flex items-center gap-2 transition-all"
+						>
+							<i class="fas fa-bullhorn text-sm"></i>
+						</button>
+						<button
+							onclick="document.getElementById('end-call-modal').showModal()"
+							title="End Meeting"
+							class="btn px-3 sm:px-4 h-9 sm:h-10 rounded-xl bg-red-600/90 hover:bg-red-500 text-white text-sm font-medium flex items-center gap-2 transition-all shadow-lg shadow-red-500/20"
+						>
+							<i class="fas fa-stop-circle text-sm"></i>
+						</button>
+					} else {
+						<div class="w-px h-6 sm:h-8 bg-slate-200 dark:bg-white/10 mx-0.5 sm:mx-1"></div>
+						<button onclick="document.getElementById('leave-modal').showModal()" title="Leave Call" class="btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-500/90 hover:bg-red-500 text-white flex items-center justify-center transition-all shadow-lg shadow-red-500/20 group">
+							<i class="fas fa-phone-slash text-sm sm:text-base group-hover:rotate-[135deg] transition-transform"></i>
+						</button>
+					}
+				</section>
+			</footer>
+			@chatBar()
+			@ActionModal("screenshare-modal", "Share Screen", "Present your screen to everyone in the room?", "Share", "info", confirmScreenShare())
+			@ActionModal("leave-modal", "Leave Meeting", "Exit the current session? You can rejoin later if active.", "Leave", "danger", confirmLeave(props.RoomName))
+			if props.IsAdmin {
+				@ActionModal("remove-participant-modal", "Remove Participant", "They will be disconnected immediately.", "Remove", "danger", confirmRemoveParticipant())
+				@ActionModal("end-call-modal", "End Call for All", "This will close the session.", "End Call", "danger", templ.JSFuncCall("executeEndMeet"))
+				@BroadcastModal("broadcast-modal")
+			}
+			@NotificationModal("incoming-broadcast")
+			@templ.JSONScript("room-data", props)
+			<script>
+				function showToast(message, kind = "success") {
+					const container = document.getElementById("toast-container");
+					if (!container) return;
+
+					let bgClass, iconClass;
+					if (kind === "error") {
+						bgClass = "bg-red-600 text-white";
+						iconClass = "fa-exclamation-circle";
+					} else if (kind === "warning") {
+						bgClass = "bg-amber-500 text-white";
+						iconClass = "fa-exclamation-triangle";
+					} else {
+						bgClass = "bg-green-600 text-white";
+						iconClass = "fa-check-circle";
+					}
+
+					const toast = document.createElement("div");
+					toast.className = `pointer-events-auto w-full max-w-sm rounded-lg shadow-lg px-4 py-4 text-sm flex items-start gap-3 transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${bgClass}`;
+
+					toast.innerHTML = `
+						<section class="flex justify-center items-center gap-2">
+                			<span aria-hidden="true"><i class="fas ${iconClass}"></i></span>
+                			<p class="flex-1 text-pretty wrap-break-word whitespace-pre-wrap">${message}</p>
+            			</section>
+           				<button type="button" class="text-lg leading-none opacity-70 hover:opacity-100 hover:cursor-pointer" aria-label="Dismiss notification">×</button>
+        			`;
+
+					toast.querySelector("button").onclick = () => {
+						toast.classList.add("opacity-0", "translate-x-4");
+						setTimeout(() => toast.remove(), 300);
+					};
+
+					container.appendChild(toast);
+
+					setTimeout(() => {
+						if (toast.parentElement) {
+							toast.classList.add("opacity-0", "translate-x-4");
+							setTimeout(() => toast.remove(), 300);
+						}
+					}, 4000);
+				}
+
+				function handleDeviceError(err, deviceType = "Camera/Microphone") {
+					console.error(`${deviceType} error:`, err);
+					let msg = `Unable to access ${deviceType}.`;
+
+					if (
+						err.name === "NotAllowedError" ||
+						err.name === "PermissionDeniedError"
+					) {
+						msg = `Permission denied. Please allow ${deviceType} access in your browser settings.`;
+					} else if (
+						err.name === "NotFoundError" ||
+						err.name === "DevicesNotFoundError"
+					) {
+						msg = `No ${deviceType} found. Please ensure it is plugged in.`;
+					} else if (
+						err.name === "NotReadableError" ||
+						err.name === "TrackStartError"
+					) {
+						msg = `Your ${deviceType} is currently being used by another application (like Zoom or Teams). Please close it and try again.`;
+					} else if (
+						err.name === "OverconstrainedError" ||
+						err.name === "ConstraintNotSatisfiedError"
+					) {
+						msg = `Your ${deviceType} does not support the required resolution.`;
+					} else if (err.name === "NotSupportedError") {
+						msg =
+							"Secure connection (HTTPS) is required to access media devices.";
+					} else {
+						msg = `Failed to start ${deviceType}: ${err.message || "Unknown error"}`;
+					}
+
+					showToast(msg, "error");
+				}
+
+				let participantToRemove = null;
+
+				document.addEventListener("DOMContentLoaded", async () => {
+					const dataElement = document.getElementById("room-data");
+					if (!dataElement) return;
+					const props = JSON.parse(dataElement.textContent);
+					const { Room, RoomEvent, VideoPresets, Track, ConnectionQuality } =
+						window.LivekitClient;
+
+					const preJoinScreen = document.getElementById("pre-join-screen");
+					const previewVideo = document.getElementById("preview-video");
+					const cameraSelect = document.getElementById("camera-select");
+					const micSelect = document.getElementById("mic-select");
+					const joinBtn = document.getElementById("join-btn");
+					const cancelBtn = document.getElementById("cancel-btn");
+
+					const filmstripContainer = document.getElementById(
+						"filmstrip-container",
+					);
+					const filmstrip = document.getElementById("filmstrip");
+					const mainStage = document.getElementById("main-stage");
+					const meetHeader = document.getElementById("meet-header");
+					const meetFooter = document.getElementById("meet-footer");
+
+					const scrollLeftBtn = document.getElementById("scroll-left-btn");
+					const scrollRightBtn = document.getElementById("scroll-right-btn");
+
+					let isChatOpen = false;
+					const chatSidebar = document.getElementById("chat-sidebar");
+					const chatBadge = document.getElementById("chat-badge");
+					const chatMessages = document.getElementById("chat-messages");
+					const chatInput = document.getElementById("chat-input");
+
+					const updateScrollButtons = () => {
+						if (filmstrip.scrollLeft > 0) {
+							scrollLeftBtn.classList.remove(
+								"opacity-0",
+								"pointer-events-none",
+							);
+						} else {
+							scrollLeftBtn.classList.add("opacity-0", "pointer-events-none");
+						}
+
+						if (
+							Math.ceil(filmstrip.scrollLeft + filmstrip.clientWidth) <
+							filmstrip.scrollWidth
+						) {
+							scrollRightBtn.classList.remove(
+								"opacity-0",
+								"pointer-events-none",
+							);
+						} else {
+							scrollRightBtn.classList.add("opacity-0", "pointer-events-none");
+						}
+					};
+
+					filmstrip.addEventListener("scroll", updateScrollButtons);
+					new ResizeObserver(updateScrollButtons).observe(filmstrip);
+
+					scrollLeftBtn.onclick = () =>
+						filmstrip.scrollBy({ left: -200, behavior: "smooth" });
+					scrollRightBtn.onclick = () =>
+						filmstrip.scrollBy({ left: 200, behavior: "smooth" });
+
+					window.toggleChat = () => {
+						isChatOpen = !isChatOpen;
+						if (isChatOpen) {
+							chatSidebar.classList.remove("translate-x-full");
+							chatBadge.classList.add("hidden");
+							setTimeout(() => chatInput.focus(), 300);
+						} else {
+							chatSidebar.classList.add("translate-x-full");
+						}
+					};
+
+					const goBack = () => {
+						const roleRoutes = {
+							tutor: "/dashboard/tutor",
+							student: "/dashboard/student",
+							admin: "/dashboard/admin",
+							support: "/dashboard/support",
+						};
+						window.location.href = roleRoutes[props.role] || "/";
+					};
+
+					if (cancelBtn) {
+						cancelBtn.onclick = () => {
+							if (previewStream)
+								previewStream.getTracks().forEach((t) => t.stop());
+							goBack();
+						};
+					}
+
+					let previewStream = null;
+					let isSharingScreen = false;
+
+					async function startPreview() {
+						try {
+							previewStream = await navigator.mediaDevices.getUserMedia({
+								video: true,
+								audio: true,
+							});
+							previewVideo.srcObject = previewStream;
+							document
+								.getElementById("preview-placeholder")
+								.classList.add("hidden");
+
+							const devices = await navigator.mediaDevices.enumerateDevices();
+							devices.forEach((device) => {
+								const option = document.createElement("option");
+								option.value = device.deviceId;
+								option.text =
+									device.label ||
+									`${device.kind} (${device.deviceId.slice(0, 5)})`;
+								if (device.kind === "videoinput")
+									cameraSelect.appendChild(option);
+								if (device.kind === "audioinput") micSelect.appendChild(option);
+							});
+						} catch (err) {
+							handleDeviceError(err, "Camera/Microphone");
+						}
+					}
+
+					if (cameraSelect) {
+						cameraSelect.onchange = async () => {
+							try {
+								if (previewStream)
+									previewStream.getTracks().forEach((t) => t.stop());
+								previewStream = await navigator.mediaDevices.getUserMedia({
+									video: { deviceId: cameraSelect.value },
+									audio: { deviceId: micSelect?.value },
+								});
+								if (previewVideo) previewVideo.srcObject = previewStream;
+							} catch (err) {
+								handleDeviceError(err, "Camera");
+							}
+						};
+					}
+
+					if (micSelect) {
+						micSelect.onchange = async () => {
+							try {
+								if (previewStream)
+									previewStream.getTracks().forEach((t) => t.stop());
+								previewStream = await navigator.mediaDevices.getUserMedia({
+									video: { deviceId: cameraSelect?.value },
+									audio: { deviceId: micSelect.value },
+								});
+								if (previewVideo) previewVideo.srcObject = previewStream;
+							} catch (err) {
+								handleDeviceError(err, "Microphone");
+							}
+						};
+					}
+
+					if (props.can_publish) {
+						startPreview();
+					}
+
+					const room = new Room({
+						adaptiveStream: true,
+						dynacast: true,
+						publishDefaults: {
+							videoCodec: "vp9",
+							scalabilityMode: "L3T3",
+							dtx: true,
+							screenshareEncoding: {
+								...VideoPresets.h1080.encoding,
+								maxFramerate: 15,
+							},
+						},
+						videoCaptureDefaults: {
+							resolution: {
+								width: 640,
+								height: 360,
+								frameRate: 15,
+							},
+						},
+					});
+
+					let cameraWasOnBeforeHide = false;
+					document.addEventListener("visibilitychange", async () => {
+						if (room.state !== "connected") return;
+
+						if (document.hidden) {
+							cameraWasOnBeforeHide = room.localParticipant.isCameraEnabled;
+							if (cameraWasOnBeforeHide) {
+								await room.localParticipant.setCameraEnabled(false);
+							}
+						} else {
+							if (cameraWasOnBeforeHide) {
+								await room.localParticipant.setCameraEnabled(true);
+							}
+						}
+					});
+
+					const updateParticipantCount = () => {
+						const count = room.remoteParticipants.size + 1;
+						const badge = document.getElementById("participant-count-badge");
+						if (badge) badge.innerText = count;
+					};
+
+					window.confirmRoomDisconnect = () => room.disconnect();
+
+					window.executeEndMeet = async () => {
+						try {
+							const btn = document.querySelector(
+								"#end-class-modal .btn-danger",
+							);
+							if (btn)
+								btn.innerHTML =
+									'<i class="fas fa-spinner animate-spin"></i> Processing...';
+							await fetch(`/meet/${props.roomName}/end`, { method: "POST" });
+							room.disconnect();
+						} catch (err) {
+							showToast(
+								"Failed to securely end the class. Please try again.",
+								"error",
+							);
+
+							const btn = document.querySelector("#end-call-modal .btn-danger");
+							if (btn) btn.innerHTML = "End Call";
+						}
+					};
+
+					window.confirmRoomRemove = async () => {
+						if (!participantToRemove) return;
+						try {
+							await fetch(
+								`/meet/${props.roomName}/remove/${participantToRemove}`,
+								{ method: "POST" },
+							);
+							document.getElementById("remove-participant-modal").close();
+							showToast("Participant removed successfully.", "success");
+						} catch (err) {
+							showToast("Failed to remove participant.", "error");
+						}
+					};
+					window.executeScreenShare = async () => {
+						try {
+							await room.localParticipant.setScreenShareEnabled(true);
+							isSharingScreen = true;
+							const btn = document.getElementById("toggle-screen");
+							btn.classList.replace("bg-sky-600/90", "bg-sky-500");
+							document.getElementById("screenshare-modal").close();
+							updateScreenShareButtonState();
+						} catch (e) {
+							if (e.name !== "NotAllowedError") {
+								handleDeviceError(e, "Screen Share");
+							}
+
+							document.getElementById("screenshare-modal").close();
+						}
+					};
+
+					function promoteBestVideo() {
+						const allWrappers = [
+							...Array.from(filmstrip.children),
+							...Array.from(mainStage.children).filter(
+								(c) => !c.classList.contains("is-pip"),
+							),
+						];
+
+						if (allWrappers.length === 0) return;
+
+						let best = null;
+
+						best = allWrappers.find((el) => el.id.startsWith("screen-"));
+
+						if (
+							!best &&
+							room.activeSpeakers &&
+							room.activeSpeakers.length > 0
+						) {
+							for (const speaker of room.activeSpeakers) {
+								if (speaker.identity !== room.localParticipant.identity) {
+									best = allWrappers.find(
+										(el) => el.id === `cam-${speaker.identity}`,
+									);
+									if (best) break;
+								}
+							}
+						}
+
+						if (!best && props.is_admin) {
+							best = allWrappers.find(
+								(el) => el.id === `cam-${room.localParticipant.identity}`,
+							);
+						}
+
+						if (!best) {
+							best = allWrappers.find(
+								(el) =>
+									el.id.startsWith("cam-") &&
+									!el.id.includes(room.localParticipant.identity),
+							);
+						}
+
+						if (!best) {
+							best = allWrappers.find(
+								(el) => el.id === `cam-${room.localParticipant.identity}`,
+							);
+						}
+
+						if (!best) best = allWrappers[0];
+
+						const currentMainList = Array.from(mainStage.children).filter(
+							(c) => !c.classList.contains("is-pip"),
+						);
+						if (
+							best &&
+							(!currentMainList[0] || currentMainList[0].id !== best.id)
+						) {
+							setMainVideo(best.id);
+						}
+					}
+
+					function setMainVideo(wrapperId) {
+						const wrapper = document.getElementById(wrapperId);
+						if (!wrapper) return;
+
+						const isScreenShare = wrapperId.startsWith("screen-");
+
+						const existingPip = mainStage.querySelector(".is-pip");
+						if (existingPip) {
+							existingPip.classList.remove(
+								"is-pip",
+								"!absolute",
+								"!top-4",
+								"!right-4",
+								"!w-32",
+								"sm:!w-48",
+								"!h-auto",
+								"!aspect-video",
+								"!z-20",
+								"!border-2",
+								"!border-sky-500",
+								"cursor-pointer",
+							);
+							filmstrip.appendChild(existingPip);
+						}
+
+						if (isScreenShare) {
+							filmstripContainer.classList.add("hidden");
+						} else {
+							filmstripContainer.classList.remove("hidden");
+						}
+
+						const currentMainList = Array.from(mainStage.children).filter(
+							(c) => !c.classList.contains("is-pip"),
+						);
+						if (currentMainList.length > 0) {
+							const currentMain = currentMainList[0];
+
+							if (currentMain.id === wrapperId) {
+								attachPresenterPip(wrapperId, isScreenShare);
+								return;
+							}
+
+							currentMain.className =
+								"filmstrip-tile relative bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden shadow-lg cursor-pointer hover:border-sky-500 transition-all group h-full aspect-video shrink-0";
+							const vid = currentMain.querySelector("video");
+							if (vid) vid.className = "w-full h-full object-cover";
+							filmstrip.appendChild(currentMain);
+						}
+
+						wrapper.className =
+							"relative w-full h-full flex items-center justify-center";
+						const vid = wrapper.querySelector("video");
+						if (vid) vid.className = "w-full h-full object-contain";
+						mainStage.appendChild(wrapper);
+
+						attachPresenterPip(wrapperId, isScreenShare);
+
+						setTimeout(updateScrollButtons, 50);
+					}
+
+					function attachPresenterPip(wrapperId, isScreenShare) {
+						if (!isScreenShare) return;
+						const identity = wrapperId.replace("screen-", "");
+						const presenterCam = document.getElementById(`cam-${identity}`);
+
+						if (presenterCam) {
+							presenterCam.classList.add(
+								"is-pip",
+								"!absolute",
+								"!top-4",
+								"!right-4",
+								"!w-32",
+								"sm:!w-48",
+								"!h-auto",
+								"!aspect-video",
+								"!z-20",
+								"!shadow-2xl",
+								"!border-2",
+								"!border-sky-500",
+								"cursor-pointer",
+							);
+							mainStage.appendChild(presenterCam);
+						}
+					}
+
+					function getQualityIcon(quality) {
+						if (quality === ConnectionQuality.Excellent)
+							return '<i class="fas fa-signal text-green-500 dark:text-green-400"></i>';
+						if (quality === ConnectionQuality.Good)
+							return '<i class="fas fa-signal text-yellow-500 dark:text-yellow-400"></i>';
+						if (quality === ConnectionQuality.Poor)
+							return '<i class="fas fa-signal text-red-500"></i>';
+						if (quality === ConnectionQuality.Lost)
+							return '<i class="fas fa-signal-slash text-red-600"></i>';
+						return '<i class="fas fa-signal text-slate-400 dark:text-slate-500"></i>';
+					}
+
+					function getInitials(name) {
+						if (!name) return "?";
+						const parts = name.trim().split(" ");
+						if (parts.length >= 2)
+							return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+						return name[0].toUpperCase();
+					}
+
+					function addVideoTile(track, participant, isLocal = false) {
+						const isScreenShare = track.source === Track.Source.ScreenShare;
+						const wrapperId = isScreenShare
+							? `screen-${participant.identity}`
+							: `cam-${participant.identity}`;
+
+						let wrapper = document.getElementById(wrapperId);
+						if (wrapper) {
+							if (track) {
+								const oldVideo = wrapper.querySelector("video");
+								if (oldVideo) track.detach(oldVideo);
+								track.attach(oldVideo);
+							}
+							updateTileMuteState(participant, isScreenShare);
+							return;
+						}
+
+						wrapper = document.createElement("div");
+						wrapper.id = wrapperId;
+
+						wrapper.className =
+							"filmstrip-tile relative bg-white/50 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden shadow-lg cursor-pointer hover:border-sky-500 transition-all group h-full aspect-video shrink-0";
+
+						let el;
+						if (track) {
+							el = track.attach();
+						} else {
+							el = document.createElement("video");
+							el.autoplay = true;
+							el.playsInline = true;
+						}
+						el.className = "w-full h-full object-cover";
+						if (isLocal && !isScreenShare)
+							el.classList.add("transform", "scale-x-[-1]");
+
+						const placeholder = document.createElement("div");
+						placeholder.id = `placeholder-${wrapperId}`;
+						placeholder.className =
+							"absolute inset-0 z-0 bg-slate-100 dark:bg-slate-900 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400 hidden";
+
+						const initials = getInitials(
+							participant.name || participant.identity,
+						);
+						placeholder.innerHTML = `
+				    		<div class="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-white/10 flex items-center justify-center text-slate-700 dark:text-white font-bold text-lg shadow-inner">
+				        	${initials}
+				   			</div>
+				    		<span class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">${participant.name || participant.identity}</span>
+						`;
+
+						const nameTag = document.createElement("div");
+						let nameText = isLocal
+							? "You"
+							: participant.name || participant.identity;
+
+						if (!isScreenShare) {
+							nameTag.className =
+								"absolute bottom-1.5 left-1.5 bg-white/80 dark:bg-slate-900/60 backdrop-blur-md px-1.5 py-1 rounded-md text-[9px] font-bold text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 z-10 flex items-center gap-1.5 shadow-sm tracking-wide group/tag cursor-default";
+
+							const micIcon = document.createElement("i");
+							micIcon.id = `mic-status-${wrapperId}`;
+							micIcon.className =
+								"fas fa-microphone text-emerald-500 dark:text-emerald-400 text-[9px]";
+
+							const nameSpan = document.createElement("span");
+							nameSpan.className =
+								"max-w-0 opacity-0 overflow-hidden whitespace-nowrap transition-all duration-300 ease-in-out group-hover/tag:max-w-[120px] group-hover/tag:opacity-100 truncate";
+							nameSpan.innerHTML = nameText;
+
+							const networkSpan = document.createElement("span");
+							networkSpan.id = `network-${participant.identity}`;
+							networkSpan.className = "text-[6px]";
+							networkSpan.innerHTML = getQualityIcon(
+								participant.connectionQuality,
+							);
+
+							nameTag.appendChild(micIcon);
+							nameTag.appendChild(nameSpan);
+							nameTag.appendChild(networkSpan);
+						} else {
+							nameText += "'s Screen";
+							nameTag.className =
+								"absolute bottom-2 left-2 bg-slate-900/90 backdrop-blur-md p-2 rounded-2xl border border-white/20 z-10 flex items-center gap-3 shadow-2xl cursor-default";
+							nameTag.title = nameText;
+
+							nameTag.innerHTML = ` <div class="w-8 h-8 rounded-full bg-sky-500 border-2 border-white/20 flex items-center justify-center text-white font-extrabold text-sm shadow-inner"> ${initials} </div>
+        					<div class="flex flex-col items-start leading-tight">
+            					<span
+								class="text-[10px] text-sky-400 font-bold uppercase tracking-widest mb-0.5"><i class="fas fa-desktop mr-1"></i></span>
+        					</div>
+    					`;
+						}
+
+						wrapper.appendChild(el);
+						wrapper.appendChild(placeholder);
+						wrapper.appendChild(nameTag);
+
+						if (props.is_admin && !isLocal && !isScreenShare) {
+							const adminOverlay = document.createElement("div");
+							adminOverlay.className =
+								"absolute inset-0 bg-white/80 dark:bg-slate-950/80 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 z-20 backdrop-blur-sm";
+							adminOverlay.innerHTML = `
+								<button class="mute-btn btn btn-ghost p-2 h-auto text-slate-700 dark:text-white hover:text-sky-500 dark:hover:text-sky-400 hover:bg-slate-200 dark:hover:bg-white/10 rounded-lg"><i class="fas fa-microphone-slash text-sm"></i></button>
+								<button class="remove-btn btn btn-ghost p-2 h-auto text-red-600 dark:text-red-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/10 rounded-lg"><i class="fas fa-user-minus text-sm"></i></button>
+							`;
+							adminOverlay.querySelector(".mute-btn").onclick = (e) => {
+								e.stopPropagation();
+								fetch(
+									`/meet/${props.roomName}/mute/${participant.identity}?mute=true`,
+									{ method: "POST" },
+								);
+							};
+							adminOverlay.querySelector(".remove-btn").onclick = (e) => {
+								e.stopPropagation();
+								participantToRemove = participant.identity;
+								document.getElementById("remove-participant-modal").showModal();
+							};
+							wrapper.appendChild(adminOverlay);
+						}
+
+						wrapper.onclick = () => {
+							if (wrapper.parentElement === filmstrip) setMainVideo(wrapperId);
+						};
+
+						filmstrip.appendChild(wrapper);
+
+						const currentMainList = Array.from(mainStage.children).filter(
+							(c) => !c.classList.contains("is-pip"),
+						);
+
+						if (currentMainList.length === 0) {
+							setMainVideo(wrapperId);
+						} else if (
+							!isLocal &&
+							!isScreenShare &&
+							currentMainList[0].id === `cam-${room.localParticipant.identity}`
+						) {
+							setMainVideo(wrapperId);
+						} else if (isScreenShare) {
+							setMainVideo(wrapperId);
+						} else if (!isScreenShare) {
+							if (
+								currentMainList.length > 0 &&
+								currentMainList[0].id === `screen-${participant.identity}`
+							) {
+								wrapper.classList.add(
+									"is-pip",
+									"!absolute",
+									"!top-2",
+									"!right-2",
+									"!w-18",
+									"sm:!w-24",
+									"!h-auto",
+									"!aspect-video",
+									"!z-20",
+									"!shadow-2xl",
+									"!border-2",
+									"!border-sky-500",
+									"cursor-pointer",
+								);
+								mainStage.appendChild(wrapper);
+							}
+						}
+
+						updateTileMuteState(participant, isScreenShare);
+						setTimeout(updateScrollButtons, 50);
+					}
+
+					function updateTileMuteState(participant, isScreenShare = false) {
+						if (isScreenShare) return;
+
+						const wrapperId = `cam-${participant.identity}`;
+						const micIcon = document.getElementById(`mic-status-${wrapperId}`);
+						const placeholder = document.getElementById(
+							`placeholder-${wrapperId}`,
+						);
+						const videoEl = document.querySelector(`#${wrapperId} video`);
+
+						if (micIcon) {
+							const isMicEnabled = participant.isMicrophoneEnabled;
+							if (isMicEnabled) {
+								micIcon.className =
+									"fas fa-microphone text-emerald-500 dark:text-emerald-400 text-[9px]";
+							} else {
+								micIcon.className =
+									"fas fa-microphone-slash text-red-500 dark:text-red-400 text-[9px]";
+							}
+						}
+
+						if (placeholder && videoEl) {
+							const isCamEnabled = participant.isCameraEnabled;
+							if (isCamEnabled) {
+								placeholder.classList.add("hidden");
+								videoEl.classList.remove("hidden");
+							} else {
+								placeholder.classList.remove("hidden");
+								videoEl.classList.add("hidden");
+							}
+						}
+					}
+
+					function syncFooterButtons() {
+						if (!room.localParticipant) return;
+
+						const micBtn = document.getElementById("toggle-mic");
+						const camBtn = document.getElementById("toggle-cam");
+
+						const isMicEnabled = room.localParticipant.isMicrophoneEnabled;
+						const isCamEnabled = room.localParticipant.isCameraEnabled;
+
+						const disabledClass =
+							"btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-500/90 hover:bg-red-500 text-white flex items-center justify-center transition-all shadow-lg shadow-red-500/20 border border-transparent";
+
+						const enabledClass =
+							"btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-white flex items-center justify-center transition-all border border-transparent";
+
+						if (micBtn) {
+							micBtn.className = isMicEnabled ? enabledClass : disabledClass;
+							micBtn.innerHTML = isMicEnabled
+								? `<i class="fas fa-microphone text-sm sm:text-base"></i>`
+								: `<i class="fas fa-microphone-slash text-sm sm:text-base"></i>`;
+						}
+
+						if (camBtn) {
+							camBtn.className = isCamEnabled ? enabledClass : disabledClass;
+							camBtn.innerHTML = isCamEnabled
+								? `<i class="fas fa-video text-sm sm:text-base"></i>`
+								: `<i class="fas fa-video-slash text-sm sm:text-base"></i>`;
+						}
+					}
+
+					function isSomeoneElseSharingScreen() {
+						const screenElements = document.querySelectorAll('[id^="screen-"]');
+						for (const el of screenElements) {
+							if (el.id !== `screen-${room.localParticipant?.identity}`) {
+								return true;
+							}
+						}
+						return false;
+					}
+
+					function updateScreenShareButtonState() {
+						const toggleScreenBtn = document.getElementById("toggle-screen");
+						if (!toggleScreenBtn) return;
+
+						const isAdmin =
+							props.is_admin === true || props.is_admin === "true";
+
+						if (isSomeoneElseSharingScreen()) {
+							if (!isAdmin) {
+								toggleScreenBtn.disabled = true;
+								toggleScreenBtn.style.pointerEvents = "none";
+								toggleScreenBtn.classList.add("opacity-50", "grayscale");
+								toggleScreenBtn.title = "Someone else is currently sharing";
+							} else {
+								toggleScreenBtn.disabled = false;
+								toggleScreenBtn.style.pointerEvents = "auto";
+								toggleScreenBtn.classList.remove("opacity-50", "grayscale");
+								toggleScreenBtn.title = "Override current screen share";
+							}
+						} else {
+							toggleScreenBtn.disabled = false;
+							toggleScreenBtn.style.pointerEvents = "auto";
+							toggleScreenBtn.classList.remove("opacity-50", "grayscale");
+							toggleScreenBtn.title = "Share Screen";
+						}
+					}
+
+					const uiObserver = new MutationObserver(() => {
+						updateScreenShareButtonState();
+					});
+
+					if (
+						typeof mainStage !== "undefined" &&
+						typeof filmstrip !== "undefined"
+					) {
+						uiObserver.observe(mainStage, { childList: true, subtree: true });
+						uiObserver.observe(filmstrip, { childList: true, subtree: true });
+					}
+
+					function appendSystemMessage(text) {
+						if (!chatMessages) return;
+						const wrapper = document.createElement("div");
+						wrapper.className = "flex justify-center my-1.5";
+						wrapper.innerHTML = `<span class="text-[9px] bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-full uppercase tracking-wider font-medium">${text}</span>`;
+						chatMessages.appendChild(wrapper);
+						chatMessages.scrollTop = chatMessages.scrollHeight;
+					}
+
+					room.on(RoomEvent.ParticipantConnected, (p) => {
+						appendSystemMessage(`${p.name || p.identity} joined`);
+						updateParticipantCount();
+					});
+
+					room.on(RoomEvent.ParticipantDisconnected, (p) => {
+						appendSystemMessage(`${p.name || p.identity} left`);
+						updateParticipantCount();
+						updateScreenShareButtonState();
+					});
+
+					room.on(
+						RoomEvent.ConnectionQualityChanged,
+						(quality, participant) => {
+							const networkIcon = document.getElementById(
+								`network-${participant.identity}`,
+							);
+							if (networkIcon) networkIcon.innerHTML = getQualityIcon(quality);
+						},
+					);
+
+					room.on(
+						RoomEvent.TrackSubscribed,
+						(track, publication, participant) => {
+							if (track.kind === Track.Kind.Video) {
+								addVideoTile(track, participant);
+								if (track.source === Track.Source.ScreenShare) {
+									updateScreenShareButtonState();
+								}
+							} else if (track.kind === Track.Kind.Audio)
+								document.body.appendChild(track.attach());
+						},
+					);
+
+					room.on(
+						RoomEvent.TrackUnsubscribed,
+						(track, publication, participant) => {
+							const isScreenShare = track.source === Track.Source.ScreenShare;
+							const wrapperId = isScreenShare
+								? `screen-${participant.identity}`
+								: `cam-${participant.identity}`;
+							const el = document.getElementById(wrapperId);
+							if (el) {
+								const wasMain = el.parentElement === mainStage;
+								el.remove();
+								if (wasMain) promoteBestVideo();
+								setTimeout(updateScrollButtons, 50);
+							}
+							if (isScreenShare) {
+								updateScreenShareButtonState();
+							}
+						},
+					);
+
+					room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+						document.querySelectorAll(".filmstrip-tile").forEach((el) => {
+							el.classList.remove(
+								"ring-2",
+								"ring-sky-500",
+								"shadow-[0_0_15px_rgba(14,165,233,0.5)]",
+							);
+						});
+
+						if (speakers.length > 0) {
+							const mainSpeaker = speakers[0];
+							const tileId =
+								mainSpeaker === room.localParticipant
+									? `cam-${room.localParticipant.identity}`
+									: `cam-${mainSpeaker.identity}`;
+
+							const tile = document.getElementById(tileId);
+
+							if (tile) {
+								tile.classList.add(
+									"ring-2",
+									"ring-sky-500",
+									"shadow-[0_0_15px_rgba(14,165,233,0.5)]",
+								);
+							}
+
+							if (mainStage.children.length > 0) {
+								const currentMainList = Array.from(mainStage.children).filter(
+									(c) => !c.classList.contains("is-pip"),
+								);
+
+								if (currentMainList.length > 0) {
+									const currentMain = currentMainList[0];
+									const isScreenShareActive =
+										currentMain.id.startsWith("screen-");
+
+									const amIAdminAndOnStage =
+										props.is_admin &&
+										currentMain.id === `cam-${room.localParticipant.identity}`;
+
+									if (
+										!isScreenShareActive &&
+										!amIAdminAndOnStage &&
+										currentMain.id !== tileId
+									) {
+										setMainVideo(tileId);
+									}
+								}
+							}
+						}
+					});
+
+					room.on(RoomEvent.TrackMuted, (pub, participant) => {
+						updateTileMuteState(participant);
+					});
+
+					room.on(RoomEvent.TrackUnmuted, (pub, participant) => {
+						updateTileMuteState(participant);
+					});
+
+					room.localParticipant.on(RoomEvent.TrackMuted, () => {
+						updateTileMuteState(room.localParticipant);
+						syncFooterButtons();
+					});
+
+					room.localParticipant.on(RoomEvent.TrackUnmuted, () => {
+						updateTileMuteState(room.localParticipant);
+						syncFooterButtons();
+					});
+
+					room.on(RoomEvent.Disconnected, goBack);
+
+					const sendBroadcastBtn =
+						document.getElementById("send-broadcast-btn");
+					const broadcastInput = document.getElementById(
+						"broadcast-message-input",
+					);
+
+					if (sendBroadcastBtn && broadcastInput) {
+						sendBroadcastBtn.onclick = async () => {
+							const msg = broadcastInput.value.trim();
+							if (!msg) return;
+
+							const payload = JSON.stringify({
+								type: "BROADCAST",
+								message: msg,
+							});
+							const encoder = new TextEncoder();
+							try {
+								await room.localParticipant.publishData(
+									encoder.encode(payload),
+									{ reliable: true },
+								);
+								broadcastInput.value = "";
+								document.getElementById("broadcast-modal").close();
+
+								const modal = document.getElementById("incoming-broadcast");
+								document.getElementById("notification-text").innerText =
+									`You: ${msg}`;
+								modal.showModal();
+								setTimeout(() => modal.close(), 10000);
+							} catch (error) {
+								showToast(
+									"Could not send broadcast. Please try again.",
+									"error",
+								);
+							}
+						};
+					}
+
+					joinBtn.onclick = async () => {
+						joinBtn.disabled = true;
+						joinBtn.innerHTML = `<i class="fas fa-spinner animate-spin text-sm"></i>`;
+						if (previewStream)
+							previewStream.getTracks().forEach((t) => t.stop());
+
+						try {
+							await room.connect(props.liveKitURL, props.token);
+							updateScreenShareButtonState();
+
+							if (props.can_publish) {
+								await room.localParticipant.setCameraEnabled(true, {
+									deviceId: cameraSelect?.value,
+								});
+								await room.localParticipant.setMicrophoneEnabled(
+									!props.start_muted,
+									{
+										deviceId: micSelect?.value,
+									},
+								);
+
+								syncFooterButtons();
+
+								room.localParticipant.on(
+									RoomEvent.LocalTrackPublished,
+									(pub) => {
+										if (pub.track.kind === Track.Kind.Video)
+											addVideoTile(pub.track, room.localParticipant, true);
+									},
+								);
+
+								room.localParticipant.videoTrackPublications.forEach((pub) => {
+									if (pub.track)
+										addVideoTile(pub.track, room.localParticipant, true);
+								});
+							} else {
+								const micBtn = document.getElementById("toggle-mic");
+								const camBtn = document.getElementById("toggle-cam");
+								const redClass =
+									"btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-500/90 hover:bg-red-500 text-white flex items-center justify-center transition-all shadow-lg shadow-red-500/20 border border-transparent";
+
+								if (micBtn) {
+									micBtn.className = redClass;
+									micBtn.innerHTML = `<i class="fas fa-microphone-slash text-sm sm:text-base"></i>`;
+								}
+								if (camBtn) {
+									camBtn.className = redClass;
+									camBtn.innerHTML = `<i class="fas fa-video-slash text-sm sm:text-base"></i>`;
+								}
+							}
+
+							preJoinScreen.classList.add("opacity-0", "pointer-events-none");
+							setTimeout(() => {
+								preJoinScreen.remove();
+								meetHeader.classList.remove("opacity-0", "pointer-events-none");
+								meetFooter.classList.remove("opacity-0");
+								filmstripContainer.classList.remove("opacity-0");
+								updateParticipantCount();
+							}, 500);
+						} catch (error) {
+							showToast(
+								"Connection failed. Please check your network.",
+								"error",
+							);
+
+							joinBtn.disabled = false;
+							joinBtn.innerHTML = `<span>Join Meeting</span><i class="fas fa-arrow-right ml-1 text-xs"></i>`;
+						}
+					};
+
+					const toggleMicBtn = document.getElementById("toggle-mic");
+					if (toggleMicBtn) {
+						toggleMicBtn.onclick = async () => {
+							const enabled = room.localParticipant.isMicrophoneEnabled;
+							try {
+								await room.localParticipant.setMicrophoneEnabled(!enabled);
+								syncFooterButtons();
+							} catch (err) {
+								handleDeviceError(err, "Microphone");
+							}
+						};
+					}
+
+					const toggleCam = document.getElementById("toggle-cam");
+					if (toggleCam) {
+						toggleCam.onclick = async () => {
+							const enabled = room.localParticipant.isCameraEnabled;
+							try {
+								await room.localParticipant.setCameraEnabled(!enabled);
+								syncFooterButtons();
+							} catch (err) {
+								handleDeviceError(err, "Camera");
+							}
+						};
+					}
+
+					const toggleScreenBtn = document.getElementById("toggle-screen");
+					if (toggleScreenBtn) {
+						toggleScreenBtn.onclick = async () => {
+							if (isSharingScreen) {
+								await room.localParticipant.setScreenShareEnabled(false);
+								isSharingScreen = false;
+								toggleScreenBtn.classList.replace(
+									"bg-sky-500",
+									"bg-sky-600/90",
+								);
+
+								const wrapperId = `screen-${room.localParticipant.identity}`;
+								const el = document.getElementById(wrapperId);
+								if (el) {
+									const wasMain = el.parentElement === mainStage;
+									el.remove();
+									if (wasMain) promoteBestVideo();
+								}
+								updateScreenShareButtonState();
+							} else {
+								if (isSomeoneElseSharingScreen()) {
+									if (!props.is_admin) {
+										alert(
+											"Someone else is already sharing their screen. Please wait for them to finish.",
+										);
+										return;
+									} else {
+										try {
+											const encoder = new TextEncoder();
+											const payload = JSON.stringify({
+												type: "ADMIN_OVERRIDE_SCREENSHARE",
+											});
+											await room.localParticipant.publishData(
+												encoder.encode(payload),
+												{ reliable: true },
+											);
+										} catch (e) {
+											showToast("Failed to send override signal", "error");
+										}
+									}
+								}
+
+								document.getElementById("screenshare-modal")?.showModal();
+							}
+						};
+					}
+
+					document.getElementById("toggle-fullscreen").onclick = () => {
+						if (!document.fullscreenElement) {
+							document.documentElement.requestFullscreen();
+							document.getElementById("toggle-fullscreen").innerHTML =
+								`<i class="fas fa-compress text-sm sm:text-base"></i>`;
+						} else {
+							document.exitFullscreen();
+							document.getElementById("toggle-fullscreen").innerHTML =
+								`<i class="fas fa-expand text-sm sm:text-base"></i>`;
+						}
+					};
+
+					window.sendChatMessage = async () => {
+						const chatInput = document.getElementById("chat-input");
+						const text = chatInput.value.trim();
+						if (!text) return;
+
+						const payload = {
+							type: "CHAT",
+							message: text,
+							senderName: props.userName || "Participant",
+							timestamp: Date.now(),
+						};
+
+						try {
+							const encoder = new TextEncoder();
+							await room.localParticipant.publishData(
+								encoder.encode(JSON.stringify(payload)),
+								{ reliable: true },
+							);
+							appendMessageToChat(payload, true);
+
+							chatInput.value = "";
+							chatInput.style.height = "";
+							document.getElementById("char-counter").innerText = "0/150";
+						} catch (error) {
+							showToast("Failed to send message", "error");
+						}
+					};
+
+					window.toggleMessage = function (btn, limit = 50) {
+						const container = btn.parentElement;
+						const textNode = container.querySelector(".message-text");
+						const fullText = textNode.getAttribute("data-full-text");
+
+						if (btn.innerText === "Read More") {
+							textNode.innerText = fullText;
+							btn.innerText = "Show Less";
+						} else {
+							textNode.innerText = fullText.substring(0, limit) + "...";
+							btn.innerText = "Read More";
+						}
+
+						const chatMessages = document.getElementById("chat-messages");
+						if (
+							chatMessages.scrollHeight -
+								chatMessages.scrollTop -
+								chatMessages.clientHeight <
+							150
+						) {
+							chatMessages.scrollTop = chatMessages.scrollHeight;
+						}
+					};
+
+					function appendMessageToChat(data, isSelf) {
+						const wrapper = document.createElement("div");
+						wrapper.className = `flex flex-col w-full max-w-[85%] min-w-0 ${isSelf ? "ml-auto items-end" : "mr-auto items-start"}`;
+
+						const nameLabel = document.createElement("span");
+						nameLabel.className =
+							"text-[8px] text-slate-500 dark:text-slate-400 mb-0.5 px-1 font-medium";
+						nameLabel.innerText = isSelf ? "You" : data.senderName;
+
+						const bubble = document.createElement("div");
+						bubble.className = `px-3 py-1.5 text-[12px] leading-relaxed break-words shadow-sm min-w-0 max-w-full ${
+							isSelf
+								? "bg-sky-500/90 text-white rounded-2xl rounded-tr-sm"
+								: "bg-slate-100 dark:bg-white/10 backdrop-blur-md text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/5 rounded-2xl rounded-tl-sm"
+						}`;
+
+						const visualLimit = 50;
+
+						const textNode = document.createElement("p");
+						textNode.className =
+							"message-text whitespace-pre-wrap break-words w-full";
+						textNode.setAttribute("data-full-text", data.message);
+
+						if (data.message.length > visualLimit) {
+							textNode.innerText =
+								data.message.substring(0, visualLimit) + "...";
+
+							const btn = document.createElement("button");
+							btn.className =
+								"text-[8px] font-bold mt-1 text-sky-600 hover:text-sky-700 dark:text-sky-300 dark:hover:text-white cursor-pointer block transition-colors";
+							btn.innerText = "Read More";
+							btn.onclick = function () {
+								window.toggleMessage(this, visualLimit);
+							};
+
+							bubble.appendChild(textNode);
+							bubble.appendChild(btn);
+						} else {
+							textNode.innerText = data.message;
+							bubble.appendChild(textNode);
+						}
+
+						wrapper.appendChild(nameLabel);
+						wrapper.appendChild(bubble);
+
+						const chatMessages = document.getElementById("chat-messages");
+						chatMessages.appendChild(wrapper);
+						chatMessages.scrollTop = chatMessages.scrollHeight;
+
+						if (typeof isChatOpen !== "undefined" && !isChatOpen && !isSelf) {
+							const chatBadge = document.getElementById("chat-badge");
+							if (chatBadge) chatBadge.classList.remove("hidden");
+						}
+					}
+
+					window.updateCharCounter = (input) => {
+						const counter = document.getElementById("char-counter");
+						const length = input.value.length;
+
+						if (length > 0) {
+							counter.classList.remove("hidden");
+							counter.textContent = `${length}/150`;
+						} else {
+							counter.classList.add("hidden");
+						}
+
+						if (length >= 150) {
+							counter.classList.replace("text-slate-400", "text-red-500");
+							counter.classList.replace(
+								"dark:text-slate-500",
+								"dark:text-red-500",
+							);
+						} else {
+							counter.classList.replace("text-red-500", "text-slate-400");
+							counter.classList.replace(
+								"dark:text-red-500",
+								"dark:text-slate-500",
+							);
+						}
+					};
+
+					const decoder = new TextDecoder();
+					room.on(RoomEvent.DataReceived, async (payload, participant) => {
+						try {
+							const data = JSON.parse(decoder.decode(payload));
+
+							if (data.type === "ADMIN_OVERRIDE_SCREENSHARE") {
+								if (isSharingScreen) {
+									await room.localParticipant.setScreenShareEnabled(false);
+									isSharingScreen = false;
+									const btn = document.getElementById("toggle-screen");
+									if (btn) btn.classList.replace("bg-sky-500", "bg-sky-600/90");
+
+									const wrapperId = `screen-${room.localParticipant.identity}`;
+									const el = document.getElementById(wrapperId);
+									if (el) {
+										const wasMain = el.parentElement === mainStage;
+										el.remove();
+										if (wasMain) promoteBestVideo();
+									}
+
+									updateScreenShareButtonState();
+									alert("An Admin has taken over the screen share.");
+								}
+							} else if (data.type === "BROADCAST") {
+								const modal = document.getElementById("incoming-broadcast");
+								document.getElementById("notification-text").innerText =
+									`${participant.name || "Admin"}: ${data.message}`;
+								modal.showModal();
+								setTimeout(() => modal.close(), 10000);
+							} else if (data.type === "CHAT") {
+								data.senderName =
+									participant.name || participant.identity || "Unknown";
+								appendMessageToChat(data, false);
+							}
+						} catch (e) {
+							console.error("Failed to parse incoming data packet", e);
+						}
+					});
+				});
+			</script>
+		</body>
+	</html>
+}
+
+templ chatBar() {
+	<aside
+		id="chat-sidebar"
+		class="fixed right-0 top-0 bottom-0 h-full w-full max-w-sm bg-white/90 dark:bg-slate-950/85 backdrop-blur-3xl border-l border-slate-200 dark:border-white/10 transform translate-x-full transition-transform duration-500 ease-in-out z-15 flex flex-col shadow-xl pb-24 sm:pb-0"
+	>
+		<div class="h-12 border-b border-slate-200 dark:border-white/10 flex items-center justify-between px-5 py-2 shrink-0 bg-slate-50/50 dark:bg-slate-900/50">
+			<div class="flex items-center gap-3">
+				<div class="w-8 h-8 rounded-full bg-sky-50 dark:bg-sky-500/10 flex items-center justify-center text-sky-500 dark:text-sky-400 border border-sky-100 dark:border-sky-500/20">
+					<i class="fas fa-comments text-xs"></i>
+				</div>
+				<h3 class="text-sm font-bold text-slate-900 dark:text-white tracking-wide">Session Chat</h3>
+			</div>
+			<button
+				onclick="toggleChat()"
+				title="Close"
+				class="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all w-8 h-8 flex items-center justify-center rounded-full hover:bg-slate-200 dark:hover:bg-white/10 hover:rotate-90 hover:cursor-pointer"
+			>
+				<i class="fas fa-times text-sm"></i>
+			</button>
+		</div>
+		<div
+			id="chat-messages"
+			class="flex-1 p-2.5 flex flex-col gap-3 scroll-smooth overflow-y-auto scrollbar-thin scrollbar-thumb-sky-700 scrollbar-track-sky-100"
+		>
+			<div class="flex flex-col items-center justify-center text-center mt-3 mb-4 p-2.5 border border-slate-200 dark:border-white/5 rounded-2xl bg-slate-50 dark:bg-white/5">
+				<div class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 mb-3 shadow-inner border border-slate-300 dark:border-white/5">
+					<i class="fas fa-shield-alt text-sm"></i>
+				</div>
+				<p class="text-[10px] text-slate-700 dark:text-slate-300 uppercase tracking-widest font-bold mb-1">Welcome to the session</p>
+				<p class="text-[9px] text-slate-500 leading-relaxed">Messages are end-to-end encrypted and disappear when the meeting ends.</p>
+			</div>
+		</div>
+		<div class="p-4 border-t border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/80 shrink-0 backdrop-blur-md">
+			<form
+				id="chat-form"
+				class="flex gap-2 items-end"
+				onsubmit="event.preventDefault(); sendChatMessage();"
+			>
+				<div class="relative flex-1 bg-white dark:bg-transparent border border-slate-300 dark:border-white/10 rounded-2xl flex min-h-[40px] transition-colors focus-within:border-sky-500 focus-within:bg-white dark:focus-within:bg-slate-900/80 shadow-inner">
+					<textarea
+						id="chat-input"
+						maxlength="150"
+						placeholder="Type a message..."
+						rows="1"
+						class="w-full bg-transparent border-none focus:ring-0 focus:outline-none resize-none pl-4 pr-12 py-2.5 text-sm text-slate-900 dark:text-white scrollbar-hide max-h-24 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+						required
+						oninput="this.style.height = ''; this.style.height = Math.min(this.scrollHeight, 96) + 'px'; document.getElementById('char-counter').innerText = this.value.length + '/150';"
+						onkeydown="if(event.key === 'Enter' && !event.shiftKey){ event.preventDefault(); this.form.dispatchEvent(new Event('submit', {cancelable: true, bubbles: true})); }"
+					></textarea>
+					<span id="char-counter" class="absolute right-3 bottom-2.5 text-[9px] font-medium text-slate-500 select-none pointer-events-none px-1 rounded backdrop-blur-sm">
+						0/150
+					</span>
+				</div>
+				<button
+					type="submit"
+					title="Send Message"
+					class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-sky-600 hover:bg-sky-500 text-white transition-all shadow-lg shadow-sky-500/20 active:scale-95 cursor-pointer"
+				>
+					<i class="fas fa-paper-plane text-sm -ml-0.5 mt-0.5"></i>
+				</button>
+			</form>
+		</div>
+	</aside>
+}
+
+script confirmScreenShare() {
+	window.executeScreenShare();
+}
+
+script confirmLeave(roomName string) {
+	window.confirmRoomDisconnect();
+}
+
+script confirmRemoveParticipant() {
+	window.confirmRoomRemove();
+}

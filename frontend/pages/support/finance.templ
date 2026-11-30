@@ -1,0 +1,407 @@
+package support
+
+import "qlikrasen/internal/database"
+import "qlikrasen/internal/pkg/stringutil"
+import "qlikrasen/frontend/pkg/hubshell"
+import "fmt"
+import "qlikrasen/frontend/pkg/cards"
+import "qlikrasen/frontend/pkg/pagination"
+
+type FinanceTransactionsResult struct {
+	Transactions []database.ListAllTransactionsRow
+	NextCursor   string
+}
+
+type FinanceWithdrawalsResult struct {
+	Withdrawals []database.ListAllWithdrawalsRow
+	NextCursor  string
+}
+
+type FinanceFilter struct {
+	Search string
+	Status string
+}
+
+func getTxStatusClass(status database.PaymentsPaymentStatus) string {
+	switch status {
+	case database.PaymentsPaymentStatusPaid:
+		return "bg-emerald-100 text-emerald-700"
+	case database.PaymentsPaymentStatusPending:
+		return "bg-amber-100 text-amber-700"
+	default:
+		return "bg-rose-100 text-rose-700"
+	}
+}
+
+templ RevealedAccount(account string) {
+	<p class="text-2xl font-mono font-bold tracking-widest drop-shadow-sm text-emerald-300 animate-in fade-in duration-300">
+		{ account }
+	</p>
+}
+
+templ FinanceSearch(subTab string, filter FinanceFilter) {
+	<form
+		hx-get={ templ.URL(fmt.Sprintf("/support/finances?sub=%s", subTab)) }
+		hx-target="#hub-content"
+		hx-trigger="change, input changed delay:300ms"
+		hx-push-url="true"
+		class="flex items-center gap-2 w-full sm:w-auto"
+	>
+		<div class="flex-1 sm:flex-none">
+			@cards.SearchCard(
+				fmt.Sprintf("/support/finances?sub=%s", subTab),
+				"#hub-content",
+				filter.Search,
+				"Search name or ref...",
+			)
+		</div>
+		<select
+			name="status"
+			class="w-fit select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs capitalize hover:cursor-pointer transition-all duration-200 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+		>
+			<option value="">All Status</option>
+			if subTab == "payments" {
+				<option value="paid" selected?={ filter.Status == string(database.PaymentsPaymentStatusPaid) }>Paid</option>
+				<option value="pending" selected?={ filter.Status == string(database.PaymentsPaymentStatusPending) }>Pending</option>
+				<option value="failed" selected?={ filter.Status == string(database.PaymentsPaymentStatusFailed) }>Failed</option>
+			} else {
+				<option value="completed" selected?={ filter.Status == string(database.WalletWithdrawalStatusCompleted) }>Completed</option>
+				<option value="pending" selected?={ filter.Status == string(database.WalletWithdrawalStatusPending) }>Pending</option>
+				<option value="failed" selected?={ filter.Status == string(database.WalletWithdrawalStatusFailed) }>Failed</option>
+			}
+		</select>
+	</form>
+}
+
+templ FinanceMonitor(txs *FinanceTransactionsResult, ws *FinanceWithdrawalsResult, activeSubTab string, filter FinanceFilter) {
+	<div class="space-y-4 relative">
+		if activeSubTab == "payments" {
+			@FinancialTransactionsTable(txs, filter)
+		} else {
+			@FinancialWithdrawalsTable(ws, filter)
+		}
+	</div>
+}
+
+templ FinancialTransactionsTable(res *FinanceTransactionsResult, filter FinanceFilter) {
+	if res == nil || len(res.Transactions) == 0 {
+		@hubshell.HubEmptyState("No Transactions", "Try adjusting your filters.", "", "")
+	} else {
+		<div class="overflow-x-auto rounded-xl border dark:border-slate-700 bg-white dark:bg-slate-900">
+			<table class="min-w-full divide-y dark:divide-slate-700 text-xs">
+				<thead class="bg-slate-50 dark:bg-slate-800/50">
+					<tr>
+						<th class="px-2 py-1 text-left font-black uppercase tracking-tighter text-slate-500">Date</th>
+						<th class="px-2 py-1 text-left font-black uppercase tracking-tighter text-slate-500">Payer</th>
+						<th class="px-2 py-1 text-left font-black uppercase tracking-tighter text-slate-500">Ref</th>
+						<th class="px-2 py-1 text-right font-black uppercase tracking-tighter text-slate-500">Amount</th>
+						<th class="px-2 py-1 text-center font-black uppercase tracking-tighter text-slate-500">Status</th>
+						<th class="px-2 py-1 text-right font-black uppercase tracking-tighter text-slate-500">Action</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y dark:divide-slate-800">
+					@TransactionRows(res.Transactions, res.NextCursor, filter)
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+templ TransactionRows(rows []database.ListAllTransactionsRow, nextCursor string, filter FinanceFilter) {
+	for idx := range rows {
+		<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+			<td class="px-2 py-1 text-slate-400 font-mono">{ rows[idx].CreatedAt.Format("02 Jan 15:04") }</td>
+			<td class="px-2 py-1">
+				<div class="font-bold">{ rows[idx].FirstName } { rows[idx].LastName }</div>
+				<div class="text-[10px] text-slate-400">{ rows[idx].InvoiceNumber }</div>
+			</td>
+			<td class="px-2 py-1 font-mono text-[10px]">{ rows[idx].ProviderRef.String }</td>
+			<td class="px-2 py-1 text-right font-bold">{ rows[idx].Currency } { stringutil.FormatMoney(rows[idx].Amount, rows[idx].Currency) }</td>
+			<td class="px-2 py-1 text-center">
+				<span class={ "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase", getTxStatusClass(rows[idx].Status) }>
+					{ string(rows[idx].Status) }
+				</span>
+			</td>
+			<td class="px-2 py-1 text-right">
+				<button
+					hx-get={ fmt.Sprintf("/support/finances/payments/%s", rows[idx].TransactionID) }
+					hx-target="#modal-area"
+					title="details"
+					class="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-400 hover:text-sky-500 transition-colors hover:cursor-pointer"
+				>
+					<i class="fas fa-chevron-right"></i>
+				</button>
+			</td>
+		</tr>
+	}
+	if nextCursor != "" {
+		<tr id="load-more-txs">
+			<td colspan="6" class="text-center py-2">
+				@pagination.LoadMoreButton(
+					string(templ.URL(fmt.Sprintf("/support/finances?sub=payments&search=%s&status=%s&cursor=%s", filter.Search, filter.Status, nextCursor))),
+					"#load-more-txs",
+				)
+			</td>
+		</tr>
+	}
+}
+
+templ FinancialWithdrawalsTable(res *FinanceWithdrawalsResult, filter FinanceFilter) {
+	if res == nil || len(res.Withdrawals) == 0 {
+		@hubshell.HubEmptyState("No Payouts", "No withdrawal records found matching your filters.", "", "")
+	} else {
+		<div class="overflow-x-auto rounded-xl border dark:border-slate-700 bg-white dark:bg-slate-900">
+			<table class="min-w-full divide-y dark:divide-slate-700 text-xs">
+				<thead class="bg-slate-50 dark:bg-slate-800/50">
+					<tr>
+						<th class="px-2 py-1 text-left font-black uppercase tracking-tighter text-slate-500">Requested</th>
+						<th class="px-2 py-1 text-left font-black uppercase tracking-tighter text-slate-500">Tutor</th>
+						<th class="px-2 py-1 text-left font-black uppercase tracking-tighter text-slate-500">Destination</th>
+						<th class="px-2 py-1 text-right font-black uppercase tracking-tighter text-slate-500">Amount</th>
+						<th class="px-2 py-1 text-center font-black uppercase tracking-tighter text-slate-500">Status</th>
+						<th class="px-2 py-1 text-right font-black uppercase tracking-tighter text-slate-500">Actions</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y dark:divide-slate-800">
+					@WithdrawalRows(res.Withdrawals, res.NextCursor, filter)
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+templ WithdrawalRows(rows []database.ListAllWithdrawalsRow, nextCursor string, filter FinanceFilter) {
+	for idx := range rows {
+		<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+			<td class="px-2 py-1 text-slate-400 font-mono">{ rows[idx].CreatedAt.Format("02 Jan 15:04") }</td>
+			<td class="px-2 py-1 font-medium">{ rows[idx].FirstName } { rows[idx].LastName }</td>
+			<td class="px-2 py-1">
+				<span class="block font-bold">{ stringutil.HumaniseWord(string(rows[idx].DestinationProvider)) }</span>
+				<span class="font-mono text-[10px] text-slate-400">{ rows[idx].MaskedDestination }</span>
+			</td>
+			<td class="px-2 py-1 text-right font-bold text-slate-700 dark:text-slate-200">{ rows[idx].Currency } { stringutil.FormatMoney(rows[idx].Amount, rows[idx].Currency) }</td>
+			<td class="px-2 py-1 text-center">
+				<span
+					class={ "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase", 
+					templ.KV("bg-emerald-100 text-emerald-700", rows[idx].Status == database.WalletWithdrawalStatusCompleted),
+					templ.KV("bg-amber-100 text-amber-700", rows[idx].Status == database.WalletWithdrawalStatusPending),
+					templ.KV("bg-rose-100 text-rose-700", rows[idx].Status == database.WalletWithdrawalStatusFailed) }
+				>
+					{ stringutil.HumaniseWord(string(rows[idx].Status)) }
+				</span>
+			</td>
+			<td class="px-2 py-1 text-right">
+				<button
+					hx-get={ fmt.Sprintf("/support/finances/payouts/%s", rows[idx].WithdrawalID) }
+					hx-target="#modal-area"
+					title="details"
+					class="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg text-slate-400 hover:text-sky-500 transition-colors hover:cursor-pointer"
+				>
+					<i class="fas fa-chevron-right"></i>
+				</button>
+			</td>
+		</tr>
+	}
+	if nextCursor != "" {
+		<tr id="load-more-withdrawals">
+			<td colspan="6" class="text-center py-2">
+				@pagination.LoadMoreButton(
+					string(templ.URL(fmt.Sprintf("/support/finances?sub=payouts&search=%s&status=%s&cursor=%s", filter.Search, filter.Status, nextCursor))),
+					"#load-more-withdrawals",
+				)
+			</td>
+		</tr>
+	}
+}
+
+templ TransactionDetailDrawer(tx database.GetTransactionDetailRow) {
+	<div
+		id="finance-modal-backdrop"
+		class="fixed inset-0 z-12 flex items-center justify-center bg-slate-950/40 backdrop-blur-sm animate-in fade-in duration-200 p-4"
+		onclick="if(event.target === this) document.getElementById('modal-area').innerHTML = ''"
+	>
+		<div
+			class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl animate-in zoom-in-95 duration-300 border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden"
+			onclick="event.stopPropagation()"
+		>
+			<header class="flex-none p-3 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900 z-10">
+				<div>
+					<h3 class="text-xl font-black uppercase tracking-tighter text-slate-900 dark:text-white leading-none">Payment Receipt</h3>
+					<p class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mt-1">{ tx.TransactionID.String() }</p>
+				</div>
+				<button
+					onclick="document.getElementById('modal-area').innerHTML = ''"
+					class="btn btn-ghost btn-sm btn-circle bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+				>
+					<i class="fas fa-times text-slate-500 dark:text-slate-400"></i>
+				</button>
+			</header>
+			<div class="flex-1 overflow-y-auto p-3 space-y-3 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
+				<div class="p-2.5 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/80 dark:to-slate-800/40 border border-slate-200 dark:border-slate-700 flex justify-between items-center shadow-sm">
+					<div>
+						<p class="text-[10px] font-black uppercase text-slate-400 mb-1">Total Amount</p>
+						<p class="text-xl font-mono font-black text-slate-900 dark:text-white tracking-tight">
+							{ tx.Currency } { stringutil.FormatMoney(tx.Amount, tx.Currency) }
+						</p>
+					</div>
+					<span class={ "px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider shadow-sm", getTxStatusClass(tx.Status) }>
+						{ string(tx.Status) }
+					</span>
+				</div>
+				<section>
+					<h4 class="text-[10px] font-black text-sky-500 uppercase tracking-[0.2em] mb-3 flex items-center gap-2">
+						<i class="fas fa-user-circle"></i> Payer Details
+					</h4>
+					<div class="grid grid-cols-1 gap-3 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm">
+						<div class="flex justify-between items-center">
+							<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Name</p>
+							<p class="text-sm font-bold text-slate-900 dark:text-white">{ tx.FirstName } { tx.LastName }</p>
+						</div>
+						<div class="flex justify-between items-center pt-3 border-t border-slate-50 dark:border-slate-800/50">
+							<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Email</p>
+							<p class="text-xs font-bold text-sky-500 dark:text-sky-400">{ tx.Email.String }</p>
+						</div>
+					</div>
+				</section>
+				<section>
+					<h4 class="text-[10px] font-black text-sky-500 uppercase tracking-[0.2em] mb-3 flex items-center gap-2">
+						<i class="fas fa-file-invoice"></i> Invoice & Provider
+					</h4>
+					<div class="space-y-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm">
+						<div class="flex justify-between items-center text-sm">
+							<span class="text-slate-500 dark:text-slate-400 text-xs font-medium">Invoice No.</span>
+							<span class="font-mono font-bold text-slate-900 dark:text-white">{ tx.InvoiceNumber }</span>
+						</div>
+						<div class="flex justify-between items-center text-sm">
+							<span class="text-slate-500 dark:text-slate-400 text-xs font-medium">Gateway</span>
+							<span class="font-bold uppercase text-slate-900 dark:text-white">{ string(tx.Provider) }</span>
+						</div>
+						<div class="flex justify-between items-center text-sm">
+							<span class="text-slate-500 dark:text-slate-400 text-xs font-medium">Gateway Ref</span>
+							<span class="font-mono text-[11px] text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded">{ tx.ProviderRef.String }</span>
+						</div>
+					</div>
+				</section>
+			</div>
+			<div
+				class="flex-none p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50"
+			>
+				<button
+					type="button"
+					onclick="this.closest('#finance-modal-backdrop').remove()"
+					class="btn btn-ghost flex-1"
+				>Close</button>
+			</div>
+		</div>
+	</div>
+}
+
+templ WithdrawalDetailDrawer(w database.GetWithdrawalDetailRow) {
+	<div
+		id="finance-modal-backdrop"
+		class="fixed inset-0 z-12 flex items-center justify-center bg-slate-950/40 backdrop-blur-sm animate-in fade-in duration-200 p-4"
+		onclick="if(event.target === this) document.getElementById('modal-area').innerHTML = ''"
+	>
+		<div
+			class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl animate-in zoom-in-95 duration-300 border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden"
+			onclick="event.stopPropagation()"
+		>
+			<header class="flex-none p-2 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-white dark:bg-slate-900 z-10">
+				<div>
+					<h3 class="text-xl font-black uppercase tracking-tighter text-slate-900 dark:text-white leading-none">Payout Request</h3>
+					<p class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mt-1">{ w.WithdrawalID.String() }</p>
+				</div>
+				<button onclick="document.getElementById('modal-area').innerHTML = ''" class="btn btn-ghost btn-sm btn-circle bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+					<i class="fas fa-times text-slate-500 dark:text-slate-400"></i>
+				</button>
+			</header>
+			<div class="flex-1 overflow-y-auto p-2 space-y-3 scrollbar-thin scrollbar-thumb-slate-200 dark:scrollbar-thumb-slate-700">
+				<div class="p-2 rounded-2xl bg-linear-to-br from-rose-50 to-white dark:from-rose-950/30 dark:to-slate-900 border border-rose-100 dark:border-rose-900/50 flex justify-between items-center shadow-sm">
+					<div>
+						<p class="text-[10px] font-black uppercase text-rose-400 dark:text-rose-500/70 mb-1">Payout Amount</p>
+						<p class="text-xl font-mono font-black text-rose-600 dark:text-rose-500 tracking-tight">
+							-{ w.Currency } { stringutil.FormatMoney(w.Amount, w.Currency) }
+						</p>
+					</div>
+					<span
+						class={ "px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider shadow-sm", 
+						templ.KV("bg-emerald-100 text-emerald-700", w.Status == database.WalletWithdrawalStatusCompleted),
+						templ.KV("bg-amber-100 text-amber-700", w.Status == database.WalletWithdrawalStatusPending),
+						templ.KV("bg-rose-100 text-rose-700", w.Status == database.WalletWithdrawalStatusFailed) }
+					>
+						{ string(w.Status) }
+					</span>
+				</div>
+				if w.Status == database.WalletWithdrawalStatusFailed && w.FailureReason.Valid {
+					<div class="p-2 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800/50 animate-in slide-in-from-top-2">
+						<div class="flex items-center gap-2 mb-1">
+							<i class="fas fa-circle-exclamation text-rose-500 text-xs"></i>
+							<span class="text-[10px] font-black uppercase text-rose-600 dark:text-rose-400">Gateway Failure Reason</span>
+						</div>
+						<p class="text-xs font-bold text-rose-700 dark:text-rose-300 italic">
+							"{ w.FailureReason.String }"
+						</p>
+					</div>
+				}
+				<section>
+					<h4 class="text-[10px] font-black text-sky-500 uppercase tracking-[0.2em] mb-3 flex items-center gap-2">
+						<i class="fas fa-university"></i> Destination Account
+					</h4>
+					<div class="bg-linear-to-br from-sky-600 to-violet-700 rounded-2xl p-2 text-white shadow-md relative overflow-hidden group">
+						<div class="absolute top-0 right-0 -mt-6 -mr-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:bg-white/20 transition-all duration-500"></div>
+						<div class="relative z-15">
+							<p class="text-[10px] font-black uppercase tracking-widest text-sky-200 mb-1">{ string(w.DestinationProvider) }</p>
+							<div id={ fmt.Sprintf("dest-account-%s", w.WithdrawalID) } class="flex items-center gap-3">
+								<p class="text-2xl font-mono font-bold tracking-widest drop-shadow-sm">{ w.MaskedDestination }</p>
+								<button
+									hx-get={ fmt.Sprintf("/support/finances/payouts/%s/reveal", w.WithdrawalID) }
+									hx-target={ fmt.Sprintf("#dest-account-%s", w.WithdrawalID) }
+									hx-swap="innerHTML"
+									class="btn btn-circle btn-sm btn-ghost text-sky-200 hover:bg-white/20 hover:text-white transition-colors"
+									title="Reveal full account number"
+								>
+									<i class="fas fa-eye"></i>
+								</button>
+							</div>
+							<div class="mt-3 flex justify-between items-end">
+								<div>
+									<p class="text-[10px] text-sky-200 uppercase font-bold mb-0.5">Account Holder</p>
+									<p class="text-sm font-bold truncate max-w-[180px]">{ w.FirstName } { w.LastName }</p>
+								</div>
+								<i class="fas fa-building-columns text-3xl opacity-20 drop-shadow-md transform -rotate-12"></i>
+							</div>
+						</div>
+					</div>
+				</section>
+				<section class="pb-2">
+					<h4 class="text-[10px] font-black text-sky-500 uppercase tracking-[0.2em] mb-3 flex items-center gap-2">
+						<i class="fas fa-user-shield"></i> Administration
+					</h4>
+					@FreezeAccountButton(w.UserID.String(), w.IsFrozen)
+				</section>
+				<section>
+					<h4 class="text-[10px] font-black text-sky-500 uppercase tracking-[0.2em] mb-3 flex items-center gap-2">
+						<i class="fas fa-clipboard-list"></i> Request Details
+					</h4>
+					<div class="space-y-2 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm text-sm">
+						<div class="flex justify-between items-center">
+							<span class="text-slate-500 dark:text-slate-400 text-xs font-medium">User Email</span>
+							<span class="font-bold text-slate-900 dark:text-white">{ w.Email.String }</span>
+						</div>
+						<div class="flex justify-between items-center pt-2 border-t border-slate-50 dark:border-slate-800/50">
+							<span class="text-slate-500 dark:text-slate-400 text-xs font-medium">Requested On</span>
+							<span class="font-mono font-bold text-slate-700 dark:text-slate-300">{ w.CreatedAt.Format("02 Jan 2006, 15:04") }</span>
+						</div>
+					</div>
+				</section>
+			</div>
+			<footer class="flex-none p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
+				<button
+					type="button"
+					onclick="document.getElementById('modal-area').innerHTML = ''"
+					class="btn btn-ghost w-full font-bold"
+				>Close Details</button>
+			</footer>
+		</div>
+	</div>
+}

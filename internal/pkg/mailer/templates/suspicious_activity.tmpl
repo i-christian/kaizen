@@ -1,0 +1,36 @@
+{{define "subject"}}WARNING: {{.AppName}} Suspicious Activity / High Error Rate{{end}}
+
+{{define "plainBody"}}
+WARNING: High Error Rate Detected
+
+Total Requests: {{.TotalRequests}}
+Active Requests: {{.ActiveReqs}}
+Current Error Rate: {{printf "%.2f" .ErrorRate}}%
+
+This alert is currently subject to a cooldown period and will not trigger again immediately.
+{{end}}
+
+{{define "htmlBody"}}
+<!doctype html>
+<html>
+<head><meta name="viewport" content="width=device-width" /><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /></head>
+<body style="background-color: #f6f9fc; font-family: sans-serif; font-size: 14px; margin: 0; padding: 0;">
+    <div style="max-width: 580px; margin: 0 auto; padding: 20px;">
+        <table role="presentation" style="background: #ffffff; border-radius: 8px; width: 100%; border-top: 4px solid #f59e0b;">
+            <tr>
+                <td style="padding: 20px;">
+                    <h2 style="color: #f59e0b; margin-top: 0;">WARNING: High Error Rate</h2>
+                    <p>The application is experiencing a higher than normal error rate, indicating potential suspicious activity or application bugs.</p>
+                    <table style="width: 100%; margin-top: 15px; border-collapse: collapse;">
+                        <tr><td style="padding: 5px 0;"><strong>Total Requests:</strong></td><td>{{.TotalRequests}}</td></tr>
+                        <tr><td style="padding: 5px 0;"><strong>Active Requests:</strong></td><td>{{.ActiveReqs}}</td></tr>
+                        <tr><td style="padding: 5px 0;"><strong>Error Rate:</strong></td><td style="color: #ef4444; font-weight: bold;">{{printf "%.2f" .ErrorRate}}%</td></tr>
+                    </table>
+                    <p style="margin-top: 20px; font-size: 12px; color: #666;">Note: Alert cooldown is active to prevent inbox flooding.</p>
+                </td>
+            </tr>
+        </table>
+    </div>
+</body>
+</html>
+{{end}}

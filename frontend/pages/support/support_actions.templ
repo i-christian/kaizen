@@ -1,0 +1,74 @@
+package support
+
+import "strings"
+
+templ FreezeAccountButton(userID string, isFrozen bool) {
+	<div id="freeze-section" class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+		<div class="flex-1">
+			<p class="text-[10px] font-black uppercase text-slate-400">Account Security</p>
+			if isFrozen {
+				<p class="text-xs font-bold text-rose-500 flex items-start gap-1">
+					<i class="fas fa-snowflake"></i> STATUS: FROZEN
+				</p>
+			} else {
+				<p class="text-xs font-bold text-emerald-500 flex items-start gap-1">
+					<i class="fas fa-shield-check"></i> STATUS: ACTIVE
+				</p>
+			}
+		</div>
+		if isFrozen {
+			<button
+				hx-get={ "/support/users/" + userID + "/unfreeze/modal" }
+				hx-target="#freeze-section"
+				class="btn btn-sm btn-outline font-black uppercase tracking-tighter"
+			>
+				Unfreeze
+			</button>
+		} else {
+			<button
+				hx-get={ templ.URL("/support/users/" + userID + "/freeze/modal") }
+				hx-target="#freeze-section"
+				class="btn btn-sm btn-error font-black uppercase tracking-tighter"
+			>
+				Freeze Account
+			</button>
+		}
+	</div>
+}
+
+templ ActionConfirmationModal(title, message, actionURL, btnText, btnClass string) {
+	<div
+		id="confirm-modal-backdrop"
+		class="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200 p-4"
+	>
+		<div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden" onclick="event.stopPropagation()">
+			<div class="p-6 text-center">
+				<div class={ "w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4", btnClass + " bg-opacity-10" }>
+					<i class={ "fas fa-exclamation-triangle text-2xl", strings.Replace(btnClass, "btn-", "text-", 1) }></i>
+				</div>
+				<h3 class="text-xl font-black uppercase tracking-tighter text-slate-900 dark:text-white mb-2">{ title }</h3>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-6">{ message }</p>
+				<div class="flex gap-3">
+					<button
+						onclick="document.getElementById('finance-modal-backdrop').remove()"
+						class="btn btn-ghost flex-1 font-bold"
+					>Cancel</button>
+					<button
+						hx-post={ templ.URL(actionURL) }
+						class={ "btn flex-1 font-black uppercase tracking-tighter", btnClass }
+						hx-target="#freeze-section"
+						hx-swap="outerHTML"
+						hx-disabled-elt="this"
+					>
+						<span class="btn-label">
+							{ btnText }
+						</span>
+						<span class="btn-loading">
+							<span class="loading loading-sm mr-2"></span> Processing...
+						</span>
+					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+}

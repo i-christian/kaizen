@@ -1,0 +1,394 @@
+package support
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/pagination"
+	"qlikrasen/frontend/pkg/hubshell"
+	"qlikrasen/frontend/pkg/cards"
+	"qlikrasen/internal/pkg/stringutil"
+	"github.com/Rhymond/go-money"
+	"github.com/google/uuid"
+)
+
+templ MarketplaceSearch(searchTerm, currentStatus string) {
+	<form
+		hx-get={ templ.URL("/support/marketplace") }
+		hx-target="#hub-content"
+		hx-trigger="change, input changed delay:500ms"
+		hx-push-url="true"
+		class="flex gap-2 w-full sm:w-auto"
+	>
+		<div>
+			@cards.SearchCard("/support/marketplace", "#hub-content", searchTerm, "Search products or tutors...")
+		</div>
+		<select
+			name="status"
+			class="w-fit select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs capitalize"
+		>
+			<option value="">All Statuses</option>
+			<option value="pending" selected?={ currentStatus == string(database.MarketplaceProductStatusPending) }>Pending Review</option>
+			<option value="active" selected?={ currentStatus == string(database.MarketplaceProductStatusActive) }>Active</option>
+			<option value="archived" selected?={ currentStatus == string(database.MarketplaceProductStatusArchived) }>Archived</option>
+		</select>
+	</form>
+}
+
+templ MarketplaceTable(products []database.GetSupportProductsRow, searchTerm, status string, currentPage, totalPages int, total int64) {
+	<div class="space-y-2 h-full flex flex-col">
+		<div class="flex justify-between items-center px-1">
+			<span class="text-[10px] font-black uppercase tracking-widest text-slate-400">
+				{ fmt.Sprintf("%d", total) } Products Found
+			</span>
+		</div>
+		if len(products) == 0 {
+			@hubshell.HubEmptyState("No products found", "There are no marketplace items matching your current filters.", "", "")
+		} else {
+			<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
+				<table class="min-w-full divide-y dark:divide-slate-700">
+					<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10">
+						<tr>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Product Details</th>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Tutor / Date</th>
+							<th class="px-2 py-1 text-center text-[11px] font-black uppercase tracking-wider text-slate-500">Status</th>
+							<th class="px-2 py-1 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Sales / Revenue</th>
+							<th class="px-2 py-1 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Actions</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-slate-900">
+						for idx := range products {
+							<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
+								<td class="px-2 py-1">
+									<div class="font-bold text-sm text-slate-900 dark:text-white truncate max-w-[200px]" title={ products[idx].Title }>{ products[idx].Title }</div>
+									<div class="text-[11px] text-slate-500">{ products[idx].SubjectName } • { string(products[idx].ProductType) }</div>
+								</td>
+								<td class="px-2 py-1">
+									<div class="text-xs font-bold text-slate-700 dark:text-slate-300">
+										{ products[idx].AuthorName }
+									</div>
+									<div class="text-[10px] font-medium text-slate-500 mt-0.5">
+										{ products[idx].CreatedAt.Format("Jan 02, 2006") }
+									</div>
+								</td>
+								<td class="px-2 py-1 text-center">
+									if products[idx].Status == database.MarketplaceProductStatusPending {
+										<span class="inline-flex items-center justify-center bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide">
+											Pending
+										</span>
+									} else if products[idx].Status == database.MarketplaceProductStatusActive {
+										<span class="inline-flex items-center justify-center bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide">
+											Active
+										</span>
+									} else {
+										<span class="inline-flex items-center justify-center bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide">
+											{ stringutil.HumaniseWord( string(products[idx].Status) ) }
+										</span>
+									}
+								</td>
+								<td class="px-2 py-1 text-right">
+									<div class="font-bold text-sm text-slate-900 dark:text-white">{ fmt.Sprint(products[idx].PurchaseCount) } Sales</div>
+									<div class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 mt-0.5">
+										{ stringutil.FormatMoney(products[idx].TotalEarnings, money.MWK) }
+									</div>
+								</td>
+								<td class="px-2 py-1 text-right whitespace-nowrap">
+									<a
+										href={ templ.URL(fmt.Sprintf("/support/marketplace/preview/%s", products[idx].ProductID.String())) }
+										class="btn btn-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-sky-500 hover:text-sky-600 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold shadow-sm transition-all"
+									>
+										if products[idx].Status == database.MarketplaceProductStatusPending {
+											Review <i class="fas fa-arrow-right ml-1 text-[10px]"></i>
+										} else {
+											View <i class="fas fa-eye ml-1 text-[10px]"></i>
+										}
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+		if totalPages > 1 {
+			@pagination.PaginationControls(totalPages, currentPage, fmt.Sprintf("/support/marketplace?search=%s&status=%s", searchTerm, status), "#content-area")
+		}
+	</div>
+}
+
+templ MarketplaceProductDetail(product database.GetProductWithAuthorRow, files []database.GetProductFilesRow) {
+	<div class="flex flex-col animate-in fade-in duration-500">
+		<header class="sticky top-0 z-10 bg-slate-50/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 py-4">
+			<div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+				<div class="flex flex-col gap-1">
+					<nav class="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">
+						<a
+							href={ templ.URL("/support/marketplace") }
+							hx-get={ templ.URL("/support/marketplace") }
+							title="Back"
+							hx-target="#content-area"
+							hx-push-url="true"
+							class="hover:text-sky-600 transition-colors flex items-center gap-1"
+						>
+							<i class="fas fa-arrow-left mr-1"></i> Back
+						</a>
+						<span>/</span>
+						<span class="text-slate-900 dark:text-white">Product Review</span>
+					</nav>
+					<h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate max-w-2xl">
+						{ product.Title }
+					</h1>
+				</div>
+				<div class="flex items-center gap-3">
+					if product.Status == database.MarketplaceProductStatusPending {
+						<button
+							hx-get={ string(templ.URL(fmt.Sprintf("/support/marketplace/reject/%s/modal", product.ProductID))) }
+							hx-target="#modal-area"
+							class="btn bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white px-5 py-2 rounded-xl text-xs font-black transition-all"
+							title="Reject product"
+						>
+							<i class="fas fa-times"></i> Reject
+						</button>
+						<button
+							hx-post={ string(templ.URL(fmt.Sprintf("/support/marketplace/approve/%s", product.ProductID))) }
+							hx-target="#modal-area"
+							class="btn bg-emerald-600 text-white hover:bg-emerald-700 px-6 py-2.5 rounded-xl text-xs font-black shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-2"
+							title="Approve & Publish"
+						>
+							<span class="btn-label">
+								<i class="fas fa-check"></i> Approve
+							</span>
+							<span class="btn-loading">
+								<span class="loading loading-sm mr-2"></span> Processing...
+							</span>
+						</button>
+					} else {
+						<div class="flex items-center gap-2">
+							<div class="px-4 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+								<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
+									Status: { string(product.Status) }
+								</span>
+							</div>
+							if product.Status == database.MarketplaceProductStatusActive {
+								<button
+									hx-get={ string(templ.URL(fmt.Sprintf("/support/marketplace/unlist/%s/modal", product.ProductID))) }
+									hx-target="#modal-area"
+									class="btn btn-outline border-rose-200 text-rose-600 hover:bg-rose-600 hover:text-white hover:border-rose-600 px-4 py-2 rounded-xl text-xs font-black transition-all"
+								>
+									<i class="fas fa-ban"></i> Unlist
+								</button>
+							}
+							if product.Status == database.MarketplaceProductStatusArchived {
+								<button
+									hx-get={ string(templ.URL(fmt.Sprintf("/support/marketplace/relist/%s/modal", product.ProductID))) }
+									hx-target="#modal-area"
+									class="btn btn-outline border-emerald-200 text-emerald-600 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 px-4 py-2 rounded-xl text-xs font-black transition-all"
+								>
+									<i class="fas fa-redo"></i> Re-list
+								</button>
+							}
+						</div>
+					}
+				</div>
+			</div>
+		</header>
+		<div class="p-4 overflow-y-auto">
+			<div class="mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
+				<aside class="lg:col-span-4 space-y-4">
+					<section class="bg-white dark:bg-slate-800 rounded-md p-4 border border-slate-200 dark:border-slate-700 shadow-sm sticky top-28">
+						if product.ThumbnailFileID != uuid.Nil {
+							<div class="w-full h-48 rounded-xl overflow-hidden mb-4 border border-slate-200 dark:border-slate-700 shadow-inner bg-slate-100 dark:bg-slate-900">
+								<img
+									src={ fmt.Sprintf("/media/view/%s", product.ThumbnailFileID.String()) }
+									alt={ product.Title }
+									class="w-full h-full object-cover"
+								/>
+							</div>
+						}
+						<div class="flex items-center gap-4 mb-2">
+							<div class="h-16 w-16 rounded-2xl bg-sky-50 dark:bg-sky-900/30 flex items-center justify-center text-sky-600 text-xl">
+								if product.ProductType == "video" {
+									<i class="fas fa-video"></i>
+								} else {
+									<i class="fas fa-file-pdf"></i>
+								}
+							</div>
+							<div>
+								<p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Listing Price</p>
+								<p class="text-3xl font-black text-slate-900 dark:text-white leading-none">
+									{ stringutil.FormatMoney(product.Price, money.MWK) }
+								</p>
+							</div>
+						</div>
+						<div class="space-y-4 border-t border-slate-100 dark:border-slate-700 pt-3">
+							<div class="flex justify-between items-center">
+								<span class="text-xs font-bold text-slate-500 uppercase">Author</span>
+								<span class="text-xs font-black text-slate-900 dark:text-white">{ product.AuthorName }</span>
+							</div>
+							<div class="flex justify-between items-center">
+								<span class="text-xs font-bold text-slate-500 uppercase">Type</span>
+								<span class="text-xs font-black text-slate-900 dark:text-white capitalize">{ string(product.ProductType) }</span>
+							</div>
+							<div class="flex justify-between items-center">
+								<span class="text-xs font-bold text-slate-500 uppercase">Submitted</span>
+								<span class="text-xs font-black text-slate-900 dark:text-white">{ product.CreatedAt.Format("Jan 02, 2006") }</span>
+							</div>
+						</div>
+						<div class="mt-8 pt-6 border-t border-slate-100 dark:border-slate-700">
+							<h3 class="text-[10px] font-black uppercase tracking-[0.2em] text-sky-600 mb-3">Description</h3>
+							<p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-wrap">
+								{ product.Description.String }
+							</p>
+						</div>
+					</section>
+				</aside>
+				<main class="lg:col-span-8 space-y-4 pb-5">
+					<section>
+						<h3 class="text-sm font-black text-slate-900 dark:text-white mb-4 flex items-center gap-2 uppercase tracking-widest">
+							<i class="fas fa-box-open text-sky-500"></i> Product Assets & Previews
+						</h3>
+						if len(files) == 0 {
+							<div class="bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 rounded-md p-8 text-center">
+								<i class="fas fa-folder-open text-slate-400 text-3xl mb-3"></i>
+								<p class="text-sm font-bold text-slate-500">No files uploaded for this product yet.</p>
+							</div>
+						} else {
+							<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+								for idx := range files {
+									<div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3 rounded-xl hover:border-sky-500 transition-all shadow-sm flex flex-col">
+										<div class="flex items-start justify-between mb-4">
+											<div
+												class={ " h-12 w-12 rounded-xl flex items-center justify-center text-xl", 
+												templ.KV("bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600", files[idx].IsPreview), templ.KV("bg-sky-50 dark:bg-sky-900/20 text-sky-600", !files[idx].IsPreview) }
+											>
+												<i class="fas fa-file"></i>
+											</div>
+											<a
+												href={ templ.URL(fmt.Sprintf("/media/view/%s", files[idx].FileID)) }
+												target="_blank"
+												class="btn btn-sm bg-slate-900 text-white rounded-lg text-[10px] font-black px-3 py-1.5"
+											>
+												Inspect <i class="fas fa-external-link-alt ml-1"></i>
+											</a>
+										</div>
+										<p class="text-sm font-bold text-slate-900 dark:text-white mb-1 truncate" title={ files[idx].FileName }>
+											{ files[idx].FileName }
+										</p>
+										<div class="flex items-center justify-between mt-auto pt-4">
+											<span class="text-[10px] font-bold text-slate-400 uppercase">
+												{ stringutil.FormatBytes(files[idx].SizeBytes) }
+											</span>
+											if files[idx].Purpose == database.MediaFilePurposeMarketThumbnail || files[idx].IsPreview {
+												<span class="bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400 px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider">
+													Preview
+												</span>
+											} else {
+												<span class="bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400 px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider">
+													Asset
+												</span>
+											}
+										</div>
+									</div>
+								}
+							</div>
+						}
+					</section>
+				</main>
+			</div>
+		</div>
+	</div>
+}
+
+templ RejectProductModal(productID string) {
+	@cards.ModalWrapper("reject-product-modal", "Reject Product") {
+		<form
+			hx-post={ string(templ.URL(fmt.Sprintf("/support/marketplace/reject/%s", productID))) }
+			hx-target="#modal-area"
+			class="flex flex-col gap-4 p-2"
+		>
+			<p class="text-sm text-slate-500">
+				Provide a reason for rejecting this product. This feedback will be sent to the tutor so they can make corrections.
+			</p>
+			<div>
+				<label class="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Rejection Reason</label>
+				<textarea
+					name="rejection_reason"
+					required
+					rows="4"
+					minlength="10"
+					maxlength="500"
+					class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 outline-none resize-none transition-all"
+					placeholder="e.g., The preview files contain personal contact information..."
+				></textarea>
+			</div>
+			@cards.ModalFormFooter("Send", "")
+		</form>
+	}
+}
+
+templ ForceApproveModal(productID string, score float64) {
+	@cards.ModalWrapper("force-approve-modal", "Plagiarism Warning") {
+		<form
+			hx-post={ templ.URL(fmt.Sprintf("/support/marketplace/approve/%s", productID)) }
+			hx-target="#modal-area"
+			class="flex flex-col gap-4 p-2"
+		>
+			<div class="bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200 p-4 rounded-xl border border-amber-200 dark:border-amber-800/50">
+				<p class="font-bold flex items-center gap-2 mb-2">
+					<i class="fas fa-exclamation-triangle text-amber-500"></i>
+					High Similarity Detected
+				</p>
+				<p class="text-sm">
+					This product's text shares a <strong>{ fmt.Sprintf("%.1f%%", score * 100) }</strong> similarity with existing active marketplace items.
+				</p>
+			</div>
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				Are you sure you want to bypass the plagiarism filter and approve this product?
+			</p>
+			<input type="hidden" name="force_approve" value="true"/>
+			@cards.ModalFormFooter("Override & Approve", "")
+		</form>
+	}
+}
+
+templ UnlistProductModal(productID string, productTitle string) {
+	@cards.ModalWrapper("unlist-modal", "Unlist Product") {
+		<form hx-post={ string(templ.URL(fmt.Sprintf("/support/marketplace/unlist/%s", productID))) } class="flex flex-col gap-4 p-2">
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				You are about to remove <strong>{ productTitle }</strong> from the active marketplace. The tutor will be notified.
+			</p>
+			<div>
+				<label class="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Reason for Unlisting</label>
+				<textarea
+					name="reason"
+					required
+					rows="3"
+					minlength="10"
+					maxlength="500"
+					class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-rose-500 outline-none resize-none"
+					placeholder="e.g., Reported for suspected stolen content..."
+				></textarea>
+			</div>
+			@cards.ModalFormFooter("Unlist Product", "Unlisting...")
+		</form>
+	}
+}
+
+templ RelistProductModal(productID string, productTitle string) {
+	@cards.ModalWrapper("relist-modal", "Re-list Product") {
+		<form hx-post={ string(templ.URL(fmt.Sprintf("/support/marketplace/relist/%s", productID))) } class="flex flex-col gap-4 p-2">
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				You are about to restore <strong>{ productTitle }</strong> to the active marketplace.
+			</p>
+			<div>
+				<label class="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Reason for Re-listing (Optional)</label>
+				<textarea
+					name="reason"
+					rows="2"
+					class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-emerald-500 outline-none resize-none"
+					placeholder="e.g., Ownership verified after dispute..."
+				></textarea>
+			</div>
+			@cards.ModalFormFooter("Re-list Product", "Processing...")
+		</form>
+	}
+}

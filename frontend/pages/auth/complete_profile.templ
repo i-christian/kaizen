@@ -1,0 +1,111 @@
+package auth
+
+import "qlikrasen/internal/pkg/form"
+import "qlikrasen/frontend/pkg/formutils"
+import "qlikrasen/internal/database"
+
+// Updated signature to accept the decrypted Google data
+templ GoogleCompleteProfile(f *form.Form, email string, firstName string, lastName string) {
+	<div class="w-full max-w-lg mx-auto px-4">
+		<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-2 text-center">Complete Your Profile</h1>
+		<p class="text-sm text-slate-500 mb-2 text-center">Just a few more details to set up your account.</p>
+		<div class="mb-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl flex items-center gap-3 border border-slate-200 dark:border-slate-700">
+			<div class="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg uppercase">
+				if len(firstName) > 0 {
+					{ string(firstName[0]) }
+				}
+			</div>
+			<div>
+				<p class="text-sm font-medium text-slate-900 dark:text-white">{ firstName } { lastName }</p>
+				<p class="text-xs text-slate-500">{ email }</p>
+			</div>
+		</div>
+		<form
+			method="POST"
+			action={ templ.URL("/register/google/complete") }
+			class="space-y-4"
+		>
+			<input type="hidden" name="timezone" class="user-timezone-input"/>
+			<div class="grid grid-cols-2 gap-4">
+				<div>
+					<label class="block text-sm font-medium mb-1">I want to join as a:</label>
+					<select
+						name="role"
+						class={ formutils.InputClass(f, "role") }
+						hx-get="/auth/role-fields"
+						hx-target="#dynamic-fields"
+						hx-swap="innerHTML"
+					>
+						<option value="">Select account type</option>
+						<option value="student" selected?={ formutils.GetValue(f, "role") == "student" }>Student</option>
+						<option value="tutor" selected?={ formutils.GetValue(f, "role") == "tutor" }>Tutor</option>
+					</select>
+					@formutils.ShowError(f, "role")
+				</div>
+				<div>
+					<label class="block text-sm font-medium mb-1">Username <span class="text-red-500">*</span></label>
+					<input
+						type="text"
+						name="username"
+						required
+						placeholder="Choose a username"
+						value={ formutils.GetValue(f, "username") }
+						class={ formutils.InputClass(f, "username") }
+						hx-post={ templ.URL("/auth/validate-username") }
+						hx-trigger="keyup changed delay:500ms"
+						hx-target="#google-username-feedback"
+						hx-swap="innerHTML"
+					/>
+					<div id="google-username-feedback">
+						@UsernameValidationFeedback(f)
+					</div>
+				</div>
+			</div>
+			<div class="grid grid-cols-2 gap-4">
+				<div>
+					<label class="block text-sm font-medium mb-1">Gender</label>
+					<select name="gender" class={ formutils.InputClass(f, "gender") }>
+						<option value="">Select</option>
+						<option value="M" selected?={ formutils.GetValue(f, "gender") == "M" }>Male</option>
+						<option value="F" selected?={ formutils.GetValue(f, "gender") == "F" }>Female</option>
+					</select>
+					@formutils.ShowError(f, "gender")
+				</div>
+				<div>
+					<label class="block text-sm font-medium mb-1">Date of Birth</label>
+					<input type="date" name="dob" value={ formutils.GetValue(f, "dob") } class={ formutils.InputClass(f, "dob") }/>
+					@formutils.ShowError(f, "dob")
+				</div>
+			</div>
+			<div id="dynamic-fields">
+				if formutils.GetValue(f, "role") == string(database.IdentityUserRoleStudent) {
+					@RoleFieldsStudent(f)
+				}
+			</div>
+			<button
+				type="submit"
+				class="btn btn-primary w-full py-3 mt-4"
+				hx-disabled-elt="this"
+			>
+				<span class="btn-label">Submit</span>
+				<span class="btn-loading">
+					<span class="loading loading-sm mr-2"></span>
+				</span>
+			</button>
+		</form>
+	</div>
+}
+
+templ RoleFieldsStudent(f *form.Form) {
+	<div class="animate-in fade-in slide-in-from-top-2 duration-300">
+		<label class="block text-sm font-medium mb-1">Education Level</label>
+		<select name="level" class={ formutils.InputClass(f, "level") }>
+			<option value="">Select level</option>
+			<option value="primary" selected?={ formutils.GetValue(f, "level") == "primary" }>Primary School</option>
+			<option value="secondary" selected?={ formutils.GetValue(f, "level") == "secondary" }>Secondary School</option>
+			<option value="tertiary" selected?={ formutils.GetValue(f, "level") == "tertiary" }>Tertiary</option>
+			<option value="general" selected?={ formutils.GetValue(f, "level") == "general" }>General Learning</option>
+		</select>
+		@formutils.ShowError(f, "level")
+	</div>
+}

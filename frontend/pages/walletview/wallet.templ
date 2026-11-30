@@ -1,0 +1,643 @@
+package walletview
+
+import (
+	"qlikrasen/internal/database"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/frontend/pkg/pagination"
+	"fmt"
+	"qlikrasen/internal/pkg/paychangu"
+	"strings"
+	"time"
+	"github.com/Rhymond/go-money"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+type WalletDataResult struct {
+	Account        database.GetWalletBalanceRow
+	FilterType     database.PaymentsTransactionType
+	Trend          string
+	EscrowHoldDays int
+	ActiveTab      string
+
+	Ledger           []database.ListLedgerEntriesRow
+	LedgerNextCursor string
+
+	Invoices          []database.ListUserInvoicesRow
+	InvoiceNextCursor string
+}
+
+func getOriginSource(userRole string, ledger database.ListLedgerEntriesRow) string {
+	var link string
+	switch ledger.SourceType.PaymentsSourceType {
+	case database.PaymentsSourceTypeAssignment:
+		midText := "requests"
+		if userRole == string(database.IdentityUserRoleTutor) {
+			midText = "gigs"
+		}
+		link = fmt.Sprintf("/%s/%s/%s", userRole, midText, ledger.SourceID.UUID.String())
+	default:
+		link = ""
+	}
+
+	return link
+}
+
+templ WalletPage(userRole, userTimezone string, data WalletDataResult) {
+	<div class="mx-auto p-4 space-y-4 relative" id="wallet-container">
+		<div id="drawer-container"></div>
+		<div class="flex flex-col lg:flex-row w-full rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+			<div class="lg:w-5/12 p-4 flex justify-between items-center relative overflow-hidden group">
+				<div class="absolute top-0 right-0 -mt-10 -mr-10 w-32 h-32 bg-white/10 rounded-full blur-2xl transition-all duration-700 group-hover:bg-white/20"></div>
+				<div class="relative z-2.5">
+					<p class=" text-[10px] font-black uppercase tracking-wider mb-1 flex items-center gap-1.5">
+						<i class="fas fa-wallet text-sky-600"></i> Available Balance
+					</p>
+					<div class="flex items-center gap-3">
+						<h2
+							id="wallet-balance-display"
+							data-target-value={ data.Account.AvailableBalance }
+							data-currency={ data.Account.Currency }
+							class="text-2xl font-mono font-bold tracking-tight"
+						>
+							{ stringutil.FormatMoney(data.Account.AvailableBalance, data.Account.Currency) }
+						</h2>
+						if data.Trend != "" {
+							<div class={ "flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border backdrop-blur-md", templ.KV("bg-emerald-500/20 border-emerald-400/50 text-emerald-300", !strings.HasPrefix(data.Trend, "-")), templ.KV("bg-rose-500/20 border-rose-400/50 text-rose-300", strings.HasPrefix(data.Trend, "-")) }>
+								<i class={ "fas mr-1", templ.KV("fa-arrow-trend-up", !strings.HasPrefix(data.Trend, "-")), templ.KV("fa-arrow-trend-down", strings.HasPrefix(data.Trend, "-")) }></i>
+								{ data.Trend }
+							</div>
+						}
+					</div>
+				</div>
+				<button
+					hx-get={ templ.URL("/wallet/payout-modal") }
+					hx-target="#modal-area"
+					hx-disabled-elt="this"
+					class={ "btn btn-primary btn-sm font-bold text-xs relative z-1",templ.KV("shadow-xs shadow-mauve-900/60", !data.Account.IsFrozen), templ.KV("btn-ghost cursor-not-allowed", data.Account.IsFrozen) }
+					if data.Account.IsFrozen {
+						disabled
+						title="Account frozen"
+					}
+				>
+					<span class="btn-label">
+						if data.Account.IsFrozen {
+							<i class="fas fa-snowflake mr-1.5"></i> Frozen
+						} else {
+							<i class="fas fa-arrow-up-from-bracket mr-1.5"></i> Withdraw
+						}
+					</span>
+					<span class="btn-loading">
+						<span class="loading loading-xs mr-1.5"></span>
+					</span>
+				</button>
+			</div>
+			<div class="flex lg:w-7/12 border-t lg:border-t-0 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+				<div class="flex-1 p-4 flex flex-col justify-center">
+					<p class="text-slate-500 dark:text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-0.5 flex items-center gap-1.5">
+						<i class="fas fa-clock text-slate-400"></i> Pending
+						<span class="hidden xl:inline text-slate-400 font-normal">
+							(in { fmt.Sprintf("%d", data.EscrowHoldDays) }d)
+						</span>
+					</p>
+					<h3 class="text-lg font-mono font-bold text-slate-800 dark:text-white">
+						{ stringutil.FormatMoney(data.Account.PendingBalance, data.Account.Currency) }
+					</h3>
+				</div>
+			</div>
+		</div>
+		<div class="flex flex-wrap items-center justify-between border-b border-slate-200 dark:border-slate-700 mt-2">
+			<nav class="flex space-x-6 overflow-x-auto scrollbar-thin scrollbar-thumb-sky-700 scrollbar-track-sky-100" aria-label="Tabs">
+				<a
+					href={ templ.URL("/wallet?tab=ledger") }
+					hx-get={ templ.URL("/wallet?tab=ledger") }
+					hx-target="#content-area"
+					hx-push-url="true"
+					class={ templ.Classes("whitespace-nowrap py-2.5 px-1 border-b-2 font-bold text-sm transition-all flex items-center gap-2 cursor-pointer",
+						templ.KV("border-sky-600 text-sky-600 dark:text-sky-400", data.ActiveTab == "ledger"),
+						templ.KV("border-transparent text-slate-500 hover:text-slate-700", data.ActiveTab != "ledger")) }
+				>
+					<i class="fas fa-list text-xs opacity-70"></i> Transactions
+				</a>
+				<a
+					href={ templ.URL("/wallet?tab=invoices") }
+					hx-get={ templ.URL("/wallet?tab=invoices") }
+					hx-target="#content-area"
+					hx-push-url="true"
+					class={ templ.Classes("whitespace-nowrap py-2.5 px-1 border-b-2 font-bold text-sm transition-all flex items-center gap-2 cursor-pointer",
+						templ.KV("border-sky-600 text-sky-600 dark:text-sky-400", data.ActiveTab == "invoices"),
+						templ.KV("border-transparent text-slate-500 hover:text-slate-700", data.ActiveTab != "invoices")) }
+				>
+					<i class="fas fa-file-invoice-dollar text-xs opacity-70"></i> Invoices
+				</a>
+			</nav>
+			if data.ActiveTab == "ledger" {
+				<div class="py-1">
+					<select
+						name="type"
+						hx-get={ templ.URL("/wallet?tab=ledger") }
+						hx-target="#content-area"
+						hx-push-url="true"
+						class="select select-sm w-fit border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs hover:cursor-pointer"
+					>
+						<option value="" selected?={ data.FilterType == "" }>All Types</option>
+						<option value="credit" selected?={ data.FilterType == database.PaymentsTransactionTypeCredit }>Earnings</option>
+						<option value="debit" selected?={ data.FilterType == database.PaymentsTransactionTypeDebit }>Withdrawals</option>
+					</select>
+				</div>
+			}
+		</div>
+		<div class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden mt-2">
+			if data.ActiveTab == "ledger" {
+				<div class="overflow-x-auto">
+					if len(data.Ledger) == 0 {
+						<div class="flex flex-col items-center py-10 text-center">
+							<i class="fas fa-receipt text-3xl text-slate-200 dark:text-slate-700 mb-2"></i>
+							<p class="text-slate-500 dark:text-slate-400 text-sm font-medium">No transactions found.</p>
+						</div>
+					} else {
+						<table class="min-w-full divide-y dark:divide-slate-700">
+							<thead>
+								<tr class="bg-slate-50/80 dark:bg-slate-900/40">
+									<th class="px-3 py-1 text-left text-[10px] font-bold text-slate-400 uppercase tracking-wider">Details</th>
+									<th class="px-3 py-1 text-center text-[10px] font-bold text-slate-400 uppercase tracking-wider">Type</th>
+									<th class="px-3 py-1 text-right text-[10px] font-bold text-slate-400 uppercase tracking-wider">Amount</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y dark:divide-slate-700 bg-white dark:bg-slate-900 text-sm">
+								@LedgerRows(userRole, userTimezone, data.Ledger, data.LedgerNextCursor, string(data.FilterType))
+							</tbody>
+						</table>
+					}
+				</div>
+			} else {
+				<div class="overflow-x-auto">
+					if len(data.Invoices) == 0 {
+						<div class="flex flex-col items-center py-10 text-center">
+							<i class="fas fa-file-invoice-dollar text-3xl text-slate-200 dark:text-slate-700 mb-2"></i>
+							<p class="text-slate-500 dark:text-slate-400 text-sm font-medium">No invoices found.</p>
+						</div>
+					} else {
+						<table class="min-w-full divide-y dark:divide-slate-700">
+							<thead>
+								<tr class="bg-slate-50/80 dark:bg-slate-900/40">
+									<th class="px-3 py-1 text-left text-[10px] font-bold text-slate-400 uppercase tracking-wider">Invoice</th>
+									<th class="px-3 py-1 text-left text-[10px] font-bold text-slate-400 uppercase tracking-wider">Source</th>
+									<th class="px-3 py-1 text-center text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
+									<th class="px-3 py-1 text-right text-[10px] font-bold text-slate-400 uppercase tracking-wider">Amount</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y dark:divide-slate-700 bg-white dark:bg-slate-900 text-sm">
+								@InvoiceRows(userTimezone, data.Invoices, data.InvoiceNextCursor)
+							</tbody>
+						</table>
+					}
+				</div>
+			}
+		</div>
+		<script>
+			function animateWalletBalance() {
+				const el = document.getElementById("wallet-balance-display");
+				if (!el) return;
+				const target = parseFloat(el.getAttribute("data-target-value"));
+				const currency = el.getAttribute("data-currency") || "MWK";
+				let start = 0;
+				const duration = 1200;
+				const startTime = performance.now();
+				function update(currentTime) {
+					const elapsed = currentTime - startTime;
+					const progress = Math.min(elapsed / duration, 1);
+					const easeProgress = 1 - Math.pow(1 - progress, 3);
+					const current = start + (target - start) * easeProgress;
+					el.innerText =
+						currency +
+						" " +
+						current.toLocaleString(undefined, {
+							minimumFractionDigits: 2,
+							maximumFractionDigits: 2,
+						});
+					if (progress < 1) requestAnimationFrame(update);
+				}
+				requestAnimationFrame(update);
+			}
+			document.addEventListener("DOMContentLoaded", animateWalletBalance);
+			document.body.addEventListener("htmx:afterOnLoad", (e) => {
+				if (
+					e.detail.target.id === "content-area" ||
+					e.detail.target.id === "wallet-container"
+				) {
+					animateWalletBalance();
+				}
+			});
+		</script>
+	</div>
+}
+
+templ LedgerRows(userRole, userTimezone string, rows []database.ListLedgerEntriesRow, nextCursor string, filterType string) {
+	for idx := range rows {
+		<tr
+			class="hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors group cursor-pointer"
+			hx-get={ templ.URL(fmt.Sprintf("/wallet/ledger/%s/%s", rows[idx].EntryID.String(), rows[idx].CreatedAt.Format(time.RFC3339Nano))) }
+			hx-target="#drawer-container"
+		>
+			<td class="px-3 py-1.5" title="view details">
+				if rows[idx].SourceID.Valid && rows[idx].SourceType.Valid {
+					if getOriginSource(userRole, rows[idx]) != "" {
+						<a
+							href={ templ.URL(getOriginSource(userRole, rows[idx])) }
+							onclick="event.stopPropagation()"
+							class="font-medium text-slate-800 dark:text-slate-200 hover:text-sky-600 underline decoration-sky-500/30 underline-offset-2 transition-colors relative z-2"
+						>
+							{ rows[idx].Description }
+							<i class="fas fa-external-link-alt text-[10px] ml-1 opacity-50"></i>
+						</a>
+					} else {
+						<div class="font-medium text-slate-800 dark:text-slate-200">{ rows[idx].Description }</div>
+					}
+				} else {
+					<div class="font-medium text-slate-800 dark:text-slate-200">{ rows[idx].Description }</div>
+				}
+				<div class="text-[10px] text-slate-400">{ timeutil.FormatToUserTimezone(rows[idx].CreatedAt, userTimezone, "02 Jan 06, 15:04") }</div>
+			</td>
+			<td class="px-3 py-1.5 text-center align-middle">
+				<span
+					class={ "inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border", 
+					templ.KV("bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 border-emerald-100", rows[idx].Type == database.PaymentsTransactionTypeCredit),
+					templ.KV("bg-slate-100 dark:bg-slate-800 text-slate-600 border-slate-200", rows[idx].Type != database.PaymentsTransactionTypeCredit) }
+				>
+					{ string(rows[idx].Type) }
+				</span>
+			</td>
+			<td class="px-3 py-1.5 text-right font-mono font-medium align-middle">
+				if rows[idx].Type == database.PaymentsTransactionTypeCredit {
+					<span class="text-emerald-600">+{ stringutil.FormatMoney(rows[idx].Amount, money.MWK) }</span>
+				} else {
+					<span class="text-slate-700 dark:text-slate-300">-{ stringutil.FormatMoney(rows[idx].Amount, money.MWK) }</span>
+				}
+			</td>
+		</tr>
+	}
+	if nextCursor != "" {
+		<tr id="load-more-ledger">
+			<td colspan="3" class="text-center py-2">
+				@pagination.LoadMoreButton(
+					string(templ.URL(fmt.Sprintf("/wallet?tab=ledger&type=%s&cursor=%s", filterType, nextCursor))),
+					"#load-more-ledger",
+				)
+			</td>
+		</tr>
+	}
+}
+
+templ InvoiceRows(userTimezone string, rows []database.ListUserInvoicesRow, nextCursor string) {
+	for idx := range rows {
+		<tr
+			class={
+				"transition-colors group",
+				templ.KV("hover:bg-slate-50 dark:hover:bg-slate-700/30 cursor-pointer", rows[idx].Status != database.PaymentsInvoiceStatusPaid && rows[idx].Status != database.PaymentsInvoiceStatusVoid),
+				templ.KV("opacity-60 grayscale-[0.5]", rows[idx].Status == database.PaymentsInvoiceStatusVoid),
+			}
+			if rows[idx].Status != database.PaymentsInvoiceStatusPaid && rows[idx].Status != database.PaymentsInvoiceStatusVoid {
+				hx-get={ templ.URL(fmt.Sprintf("/payments/modal/%s/%s", rows[idx].InvoiceID.String(), rows[idx].CreatedAt.Format(time.RFC3339Nano))) }
+				hx-target="#modal-area"
+				title="Click to pay invoice"
+				role="button"
+				tabindex="0"
+			}
+		>
+			<td class="px-3 py-1.5">
+				<div class="font-medium text-slate-800 dark:text-slate-200 truncate">{ rows[idx].InvoiceNumber }</div>
+				<div class="text-[10px] text-slate-400">{ timeutil.FormatToUserTimezone(rows[idx].CreatedAt, userTimezone, "02 Jan 06, 15:04") }</div>
+			</td>
+			<td class="px-3 py-1.5 capitalize text-xs text-slate-500 align-middle">{ stringutil.HumaniseWord(string(rows[idx].SourceType)) }</td>
+			<td class="px-3 py-1.5 text-center align-middle">
+				<span
+					class={ "inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border",
+					templ.KV("bg-emerald-50 text-emerald-600 border-emerald-100", rows[idx].Status == database.PaymentsInvoiceStatusPaid),
+					templ.KV("bg-amber-50 text-amber-600 border-amber-100", rows[idx].Status == database.PaymentsInvoiceStatusUnpaid),
+					templ.KV("bg-rose-50 text-rose-600 border-rose-100", rows[idx].Status == database.PaymentsInvoiceStatusVoid),
+					templ.KV("bg-slate-100 text-slate-600 border-slate-200", rows[idx].Status != database.PaymentsInvoiceStatusPaid && rows[idx].Status != database.PaymentsInvoiceStatusUnpaid) }
+				>
+					{ string(rows[idx].Status) }
+				</span>
+			</td>
+			<td class="px-3 py-1.5 text-right align-middle">
+				<div class="font-mono font-medium">{ stringutil.FormatMoney(rows[idx].TotalAmount, money.MWK) }</div>
+				if rows[idx].PaidAmount.Valid && rows[idx].PaidAmount.String != "0.00" {
+					<div class="text-[10px] text-emerald-500">Paid: { stringutil.FormatMoney(rows[idx].PaidAmount.String, money.MWK) }</div>
+				}
+			</td>
+		</tr>
+	}
+	if nextCursor != "" {
+		<tr id="load-more-invoices">
+			<td colspan="4" class="text-center py-2">
+				@pagination.LoadMoreButton(
+					string(templ.URL(fmt.Sprintf("/wallet?tab=invoices&cursor=%s", nextCursor))),
+					"#load-more-invoices",
+				)
+			</td>
+		</tr>
+	}
+}
+
+templ TransactionDetailDrawer(entry database.WalletLedger, userTimezone string) {
+	<div
+		id="drawer-backdrop"
+		class="fixed inset-0 z-12 flex justify-end bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-300"
+		onclick="if(event.target === this) this.remove()"
+	>
+		<div
+			class="w-full max-w-md bg-white dark:bg-slate-900 h-full shadow-2xl p-6 animate-in slide-in-from-right duration-500 ease-out border-l border-slate-200 dark:border-slate-800 flex flex-col"
+			onclick="event.stopPropagation()"
+		>
+			<div class="flex justify-between items-center mb-8">
+				<h3
+					class="text-xl font-black uppercase tracking-tighter italic text-slate-900 dark:text-white"
+				>Transaction Detail</h3>
+				<button
+					onclick="document.getElementById('drawer-backdrop').remove()"
+					class="btn w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 hover:rotate-90 transition-transform"
+				>
+					<i class="fas fa-times text-sm"></i>
+				</button>
+			</div>
+			<div class="text-center mb-5 p-4 rounded-4xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700">
+				<p class="text-[10px] font-black uppercase text-slate-400 tracking-[0.2em] mb-2">Transaction Amount</p>
+				<p class={ "text-xl font-mono font-bold ", templ.KV("text-emerald-600", entry.Type == database.PaymentsTransactionTypeCredit), templ.KV("text-slate-900 dark:text-white", entry.Type != database.PaymentsTransactionTypeCredit) }>
+					if entry.Type == database.PaymentsTransactionTypeCredit {
+						+
+					} else {
+						-
+					}
+					{ stringutil.FormatMoney(entry.Amount, money.MWK) }
+				</p>
+			</div>
+			<div class="space-y-4 grow">
+				<div class="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+					<span class="text-xs font-bold text-slate-400 uppercase tracking-widest">ID</span>
+					<span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">#{ entry.EntryID.String()[:8] }</span>
+				</div>
+				<div class="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+					<span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Date</span>
+					<span class="text-xs font-bold text-slate-700 dark:text-slate-300">{ timeutil.FormatToUserTimezone(entry.CreatedAt, userTimezone, "02 Jan 2006, 15:04:05") }</span>
+				</div>
+				<div class="flex justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+					<span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Post-Balance</span>
+					<span class="text-xs font-mono font-bold text-sky-500">{ stringutil.FormatMoney(entry.BalanceAfter, money.MWK) }</span>
+				</div>
+				<div class="pt-2">
+					<label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Description</label>
+					<p class="text-sm font-bold text-slate-700 dark:text-slate-300 leading-relaxed">
+						{ entry.Description }
+					</p>
+				</div>
+			</div>
+		</div>
+	</div>
+}
+
+templ PayoutModal(availableBalance string, currency string, operators []paychangu.MobileMoneyOperator, banks []paychangu.Bank) {
+	<div
+		id="payout-modal-backdrop"
+		class="fixed inset-0 z-12 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 animate-in fade-in duration-300"
+	>
+		<div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-md shadow-md border border-slate-200 dark:border-slate-800 overflow-hidden relative animate-in zoom-in-95 duration-300">
+			<div class="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+				<h3 class="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">Withdraw</h3>
+				<span class="text-[10px] font-bold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30 px-2 py-0.5 rounded-md">
+					{ stringutil.FormatMoney(availableBalance, currency) }
+				</span>
+			</div>
+			<div class="p-5">
+				<div class="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-lg mb-4">
+					<button
+						id="tab-btn-mobile"
+						onclick="switchPayoutTab('mobile')"
+						type="button"
+						class="btn flex-1 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-md bg-white dark:bg-slate-700 shadow-sm text-sky-600 transition-all cursor-pointer"
+					>
+						Mobile Money
+					</button>
+					<button
+						id="tab-btn-bank"
+						onclick="switchPayoutTab('bank')"
+						type="button"
+						class="btn flex-1 py-1.5 text-[9px] font-black uppercase tracking-widest rounded-md text-slate-500 hover:text-slate-700 dark:text-slate-400 transition-all cursor-pointer"
+					>
+						Bank Transfer
+					</button>
+				</div>
+				<div id="content-mobile" class="space-y-3.5">
+					<form
+						hx-post={ templ.URL("/wallet/withdraw") }
+						hx-target="#withdraw-result-mobile"
+						class="space-y-3.5"
+					>
+						<input type="hidden" name="provider" value="mobile"/>
+						<div>
+							<label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 px-1">Amount</label>
+							<div class="relative">
+								<input
+									type="number"
+									name="amount"
+									min="0.00"
+									max={ availableBalance }
+									oninput={ templ.JSFuncCall("validateWithdrawalAmount", templ.JSExpression("this"), availableBalance) }
+									required
+									class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none focus:border-sky-500 transition-all dark:text-white font-mono font-bold text-base"
+									placeholder="0.00"
+								/>
+								<span class="absolute right-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-[10px]">{ currency }</span>
+							</div>
+						</div>
+						<div>
+							<label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 px-1">Network</label>
+							<div class="grid grid-cols-2 gap-2">
+								for _, op := range operators {
+									<label class="cursor-pointer group relative">
+										<input type="radio" name="operator_ref_id" value={ op.RefID } class="peer sr-only" required/>
+										<div class="py-2 border-2 border-slate-100 dark:border-slate-800 rounded-lg peer-checked:border-sky-500 peer-checked:bg-sky-50 dark:peer-checked:bg-sky-900/20 text-center transition-all">
+											<span class="text-[10px] font-black text-slate-700 dark:text-slate-200 uppercase">{ op.Name }</span>
+										</div>
+									</label>
+								}
+							</div>
+						</div>
+						<div>
+							<label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 px-1">Phone Number</label>
+							<input
+								type="tel"
+								name="destination"
+								placeholder="099..."
+								required
+								class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none focus:border-sky-500 transition-all dark:text-white font-bold text-sm"
+							/>
+						</div>
+						<div id="withdraw-result-mobile"></div>
+						<div class="flex gap-2 pt-1">
+							<button
+								type="button"
+								onclick="document.getElementById('payout-modal-backdrop').remove()"
+								class="btn flex-1 py-3 font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 rounded-xl hover:bg-slate-200 transition-colors uppercase text-[9px] tracking-widest"
+							>Cancel</button>
+							<button
+								type="submit"
+								hx-disabled-elt="this"
+								class="btn btn-primary flex-[1.5]"
+							>
+								<span class="btn-label"><i class="fas fa-lock mr-2"></i>Confirm</span>
+								<span class="btn-loading"><span class="loading loading-xs mr-2"></span>Processing...</span>
+							</button>
+						</div>
+					</form>
+				</div>
+				<div id="content-bank" class="hidden space-y-3.5">
+					<form
+						hx-post={ templ.URL("/wallet/withdraw") }
+						hx-target="#withdraw-result-bank"
+						class="space-y-3.5"
+					>
+						<input type="hidden" name="provider" value="bank"/>
+						<div class="relative">
+							<input
+								type="number"
+								name="amount"
+								min="0.00"
+								max={ availableBalance }
+								oninput={ templ.JSFuncCall("validateWithdrawalAmount", templ.JSExpression("this"), availableBalance) }
+								required
+								class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none focus:border-sky-500 transition-all dark:text-white font-mono font-bold text-base"
+								placeholder="0.00"
+							/>
+							<span class="absolute right-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-[10px]">{ currency }</span>
+						</div>
+						<div>
+							<label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 px-1">Bank</label>
+							<div class="relative">
+								<select
+									name="bank_uuid"
+									required
+									class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none focus:border-sky-500 transition-all dark:text-white font-bold appearance-none text-sm"
+								>
+									<option value="" disabled selected>Select Bank...</option>
+									for _, bank := range banks {
+										<option value={ bank.UUID }>{ bank.Name }</option>
+									}
+								</select>
+								<div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-slate-400">
+									<i class="fas fa-chevron-down text-[10px]"></i>
+								</div>
+							</div>
+						</div>
+						<div class="grid grid-cols-2 gap-2">
+							<div>
+								<label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 px-1 text-nowrap">Account Name</label>
+								<input type="text" name="bank_account_name" required class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none focus:border-sky-500 transition-all dark:text-white font-bold text-[11px]"/>
+							</div>
+							<div>
+								<label class="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 px-1 text-nowrap">Account Number</label>
+								<input type="text" name="destination" required class="w-full bg-slate-50 dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none focus:border-sky-500 transition-all dark:text-white font-bold text-[11px]"/>
+							</div>
+						</div>
+						<div id="withdraw-result-bank"></div>
+						<div class="flex gap-2 pt-1">
+							<button type="button" onclick="document.getElementById('payout-modal-backdrop').remove()" class="btn flex-1 py-3 font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 rounded-xl hover:bg-slate-200 transition-colors uppercase text-[9px] tracking-widest">Cancel</button>
+							<button
+								type="submit"
+								hx-disabled-elt="this"
+								class="btn btn-primary flex-[1.5]"
+							>
+								<span class="btn-label"><i class="fas fa-lock mr-2"></i>Confirm</span>
+								<span
+									class="btn-loading"
+								><span class="loading loading-xs mr-2"></span>Processing...</span>
+							</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+		<script>
+			function validateWithdrawalAmount(input, maxAmount) {
+				const val = parseFloat(input.value);
+				const max = parseFloat(maxAmount);
+
+				if (val > max) {
+					input.classList.add("border-rose-500", "ring-1", "ring-rose-500");
+					input.classList.remove("focus:border-sky-500");
+				} else {
+					input.classList.remove("border-rose-500", "ring-1", "ring-rose-500");
+					input.classList.add("focus:border-sky-500");
+				}
+			}
+
+			function switchPayoutTab(tab) {
+				const mobileBtn = document.getElementById("tab-btn-mobile");
+				const bankBtn = document.getElementById("tab-btn-bank");
+				const mobileContent = document.getElementById("content-mobile");
+				const bankContent = document.getElementById("content-bank");
+				const active = [
+					"bg-white",
+					"dark:bg-slate-700",
+					"shadow-sm",
+					"text-sky-600",
+				];
+				const inactive = [
+					"text-slate-500",
+					"hover:text-slate-700",
+					"dark:text-slate-400",
+				];
+
+				if (tab === "mobile") {
+					mobileContent.classList.remove("hidden");
+					bankContent.classList.add("hidden");
+					mobileBtn.classList.add(...active);
+					mobileBtn.classList.remove(...inactive);
+					bankBtn.classList.remove(...active);
+					bankBtn.classList.add(...inactive);
+				} else {
+					mobileContent.classList.add("hidden");
+					bankContent.classList.remove("hidden");
+					bankBtn.classList.add(...active);
+					bankBtn.classList.remove(...inactive);
+					mobileBtn.classList.remove(...active);
+					mobileBtn.classList.add(...inactive);
+				}
+			}
+		</script>
+	</div>
+}
+
+templ WithdrawalResult(success bool, message string) {
+	if success {
+		<div id="withdrawal-success-msg" class="p-3 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-2xl text-sm font-bold flex items-center animate-in slide-in-from-top-2">
+			<i class="fas fa-check-circle mr-3 text-lg"></i> { message }
+		</div>
+		<script>
+			(function () {
+				const msgAlert = document.getElementById("withdrawal-success-msg");
+				if (msgAlert) {
+					const form = msgAlert.closest("form");
+					if (form) {
+						form.reset();
+						const submitBtn = form.querySelector('button[type="submit"]');
+						if (submitBtn) {
+							submitBtn.disabled = true;
+							submitBtn.classList.add("opacity-50", "cursor-not-allowed");
+							submitBtn.innerHTML =
+								'<i class="fas fa-check-double mr-2"></i>Done';
+						}
+					}
+
+					setTimeout(() => {
+						window.location.reload();
+					}, 3000);
+				}
+			})();
+		</script>
+	} else {
+		<div class="p-3 bg-rose-50 border border-rose-100 text-rose-700 rounded-2xl text-sm font-bold flex items-center animate-in slide-in-from-top-2">
+			<i class="fas fa-exclamation-circle mr-3 text-lg"></i> { message }
+		</div>
+	}
+}

@@ -1,0 +1,112 @@
+package chat
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+// InboxPage is the main view for the user's messages.
+templ InboxPage(userRole string, userTimezone string, rooms []database.GetUserRoomsRow, nextCursor string) {
+	<div class="mx-auto p-4">
+		<div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-4">
+			<div>
+				<h1 class="text-2xl font-black text-slate-900 dark:text-white">Direct Messages</h1>
+				<p class="text-sm text-slate-500 dark:text-slate-400">Connect with tutors and students.</p>
+			</div>
+			<div class="flex items-center gap-4">
+				if userRole != string(database.IdentityUserRoleAdmin) && userRole != string(database.IdentityUserRoleSupport) {
+					<a
+						href={ templ.URL("/chat/support") }
+						class="flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-all duration-200 hover:cursor-pointer"
+					>
+						<i class="fas fa-life-ring"></i>
+						Talk to Support
+					</a>
+					<i class="fas fa-comment-dots text-2xl hidden md:block"></i>
+				}
+			</div>
+		</div>
+		<div id="rooms-list" class="space-y-3">
+			if len(rooms) == 0 {
+				@EmptyInbox()
+			} else {
+				@RoomRows(userTimezone, rooms, nextCursor)
+			}
+		</div>
+	</div>
+}
+
+templ RoomRows(userTimezone string, rooms []database.GetUserRoomsRow, nextCursor string) {
+	for i, room := range rooms {
+		<div
+			if i == len(rooms)-1 && nextCursor != "" {
+				hx-trigger="revealed"
+				hx-get={ fmt.Sprintf("/chat?cursor=%s", nextCursor) }
+				hx-swap="afterend"
+			}
+			class="relative group"
+		>
+			<a
+				href={ templ.URL(fmt.Sprintf("/chat/room/%s", room.RoomID)) }
+				class={ "flex items-center gap-4 p-4 bg-white dark:bg-slate-800 border rounded-2xl transition-all duration-200 shadow-sm",
+					templ.KV("border-amber-200 dark:border-amber-800 bg-amber-50/30 dark:bg-amber-900/10", room.PinnedAt.Valid),
+					templ.KV("border-slate-200 dark:border-slate-700 hover:border-sky-500 dark:hover:border-sky-500", !room.PinnedAt.Valid) }
+			>
+				<div class="relative h-12 w-12 shrink-0 rounded-full bg-linear-to-br from-sky-100 to-sky-200 dark:from-sky-900/60 dark:to-sky-800/40 flex items-center justify-center text-sky-700 dark:text-sky-300 font-bold text-lg border border-sky-200 dark:border-sky-700 shadow-inner">
+					{ string(room.ContactName[0]) }
+				</div>
+				<div class="flex-1 min-w-0 pr-10">
+					<div class="flex items-center justify-between mb-1">
+						<h3 class="text-[15px] font-bold text-slate-900 dark:text-white truncate flex items-center gap-2">
+							{ room.ContactName }
+							if room.PinnedAt.Valid {
+								<i class="fas fa-thumbtack text-xs text-amber-500 rotate-45"></i>
+							}
+						</h3>
+						if !room.LastMessageAt.IsZero() {
+							<span class="text-xs font-medium text-slate-400 shrink-0">
+								{ stringutil.FormatChatTime(timeutil.ToUserTimezone(room.LastMessageAt, userTimezone)) }
+							</span>
+						}
+					</div>
+					<div class="flex items-center justify-between">
+						<p
+							class={ "text-[13px] truncate pr-4", 
+							templ.KV("text-slate-900 dark:text-white font-bold", room.UnreadCount > 0), 
+							templ.KV("text-slate-500 dark:text-slate-400", room.UnreadCount == 0) }
+						>
+							if room.LastMessageContent != "" {
+								{ room.LastMessageContent }
+							} else {
+								<span class="italic opacity-70">No messages yet. Say hi!</span>
+							}
+						</p>
+						if room.UnreadCount > 0 {
+							<span class="flex items-center justify-center min-w-5 h-5 px-1.5 bg-sky-500 text-white text-[11px] font-bold rounded-full shadow-sm">
+								{ fmt.Sprint(room.UnreadCount) }
+							</span>
+						}
+					</div>
+				</div>
+			</a>
+			<button
+				hx-post={ templ.URL(fmt.Sprintf("/chat/room/%s/pin", room.RoomID)) }
+				class="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-700 text-slate-400 hover:text-amber-500 hover:bg-white shadow-sm opacity-0 group-hover:opacity-100 transition-all z-10 cursor-pointer"
+				title="Pin Chat"
+			>
+				<i class={ "fas fa-thumbtack", templ.KV("rotate-45 text-amber-500", room.PinnedAt.Valid) }></i>
+			</button>
+		</div>
+	}
+}
+
+templ EmptyInbox() {
+	<div class="flex flex-col items-center justify-center py-20 bg-slate-50 dark:bg-slate-800/20 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800">
+		<div class="w-16 h-16 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center mb-4 shadow-sm">
+			<i class="fas fa-comments text-2xl text-slate-300"></i>
+		</div>
+		<p class="text-slate-500 dark:text-slate-400 font-medium">No active conversations yet.</p>
+	</div>
+}

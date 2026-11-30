@@ -1,0 +1,282 @@
+package home
+
+import "fmt"
+
+type FAQItem struct {
+	Question string
+	Answer   string
+}
+
+type FAQCategory struct {
+	ID    string
+	Title string
+	Icon  string
+	Items []FAQItem
+}
+
+func getFAQCategories(appName string) []FAQCategory {
+	return []FAQCategory{
+		{
+			ID:    "account",
+			Title: "Account & Security",
+			Icon:  "fas fa-user-shield",
+			Items: []FAQItem{
+				{
+					Question: "How do I create an account?",
+					Answer:   "You can easily create an account by clicking the 'Create Account' link at the bottom of the login page.",
+				},
+				{
+					Question: "What can I use to log in?",
+					Answer:   "You can securely log in using either your registered email address.",
+				},
+				{
+					Question: "What if I forgot my password?",
+					Answer:   "Just click the 'Forgot password?' link above the password field on the login page, and follow instructions.",
+				},
+				{
+					Question: "Can I change my username?",
+					Answer:   "Yes, you can change your username in your Profile & Settings. However, for security purposes, you can only change it once every 30 days. Usernames must be unique.",
+				},
+				{
+					Question: "How do I change my email address?",
+					Answer:   "You can request an email change in your Profile & Settings. We will send a verification link to your new address. Your email will only be updated once you click that link, after which you will need to log in again.",
+				},
+				{
+					Question: "Can I delete my account?",
+					Answer:   "Yes, you can delete your account in your Profile & Settings by verifying your password. Please be aware that this action is permanent and cannot be undone. All your personal data will be removed.",
+				},
+			},
+		},
+		{
+			ID:    "tutoring",
+			Title: "Tutoring & Live Sessions",
+			Icon:  "fas fa-video",
+			Items: []FAQItem{
+				{
+					Question: "Where do the tutoring sessions take place?",
+					Answer:   fmt.Sprintf("All sessions happen directly on %s via our built-in live video platform powered by LiveKit. Just join from your dashboard at the scheduled time.", appName),
+				},
+				{
+					Question: "What technology do I need for a live session?",
+					Answer:   "We recommend a laptop or desktop with a camera and microphone for the best experience. A stable internet connection in a quiet environment is essential.",
+				},
+				{
+					Question: "Can I use my mobile phone or tablet?",
+					Answer:   "Students can use a mobile device, but a computer is preferred for using tools like the whiteboard. Tutors must use a laptop or desktop to ensure professional standards.",
+				},
+				{
+					Question: "What tools are available in the live classroom?",
+					Answer:   "Our platform offers high-quality live audio and video through LiveKit, screen sharing for presenting slides or external tools, and whiteboard capabilities.",
+				},
+				{
+					Question: "What happens if a session is missed?",
+					Answer:   "If a tutor doesn't show up within 30 minutes, the session is cancelled and funds are automatically refunded to your wallet. If you miss a session as a student, the tutor's time is compensated based on our cancellation policy.",
+				},
+			},
+		},
+		{
+			ID:    "assignments",
+			Title: "Assignment Gigs",
+			Icon:  "fas fa-file-signature",
+			Items: []FAQItem{
+				{
+					Question: "What are Assignment Gigs?",
+					Answer:   "These are specific tasks or homework help projects students can post for expert assistance.",
+				},
+				{
+					Question: "How do assignment requests work?",
+					Answer:   "You post a request with your requirements and deadline. Tutors bid or claim the gig. Once you accept a tutor, the payment is held in escrow until the solution is submitted and reviewed.",
+				},
+				{
+					Question: "How do I submit an assignment for review?",
+					Answer:   "To submit an assignment request: 1) Go to the Dashboard and click 'Get Assignment Help'. 2) Click 'New Request' and fill in the details (the system will suggest a minimum offer). 3) Click 'Submit', upload your instruction files on the next page, and click 'Publish'.",
+				},
+				{
+					Question: "Can I request revisions on an assignment?",
+					Answer:   "Yes, you can request revisions if the submitted work doesn't meet your original specifications. Tutors are required to address these before funds are released from escrow.",
+				},
+				{
+					Question: "How does the platform ensure academic integrity?",
+					Answer:   "Gigs must follow local institutional ethical guidelines, and the platform strictly prohibits any form of academic dishonesty.",
+				},
+			},
+		},
+		{
+			ID:    "marketplace",
+			Title: "Marketplace & Resources",
+			Icon:  "fas fa-shop",
+			Items: []FAQItem{
+				{
+					Question: "What subjects are covered?",
+					Answer:   "We cover a wide array of categories, including Academic (Math, Science, History, Literature), Programming & Technology, Business, Language, Creative Arts, and Technical & Vocational subjects.",
+				},
+				{
+					Question: "How do I access my purchased materials?",
+					Answer:   "On the Dashboard, click 'My Library'. All purchased digital products, study bundles, and recorded sessions are stored there and available for immediate download once the PayChangu payment is confirmed.",
+				},
+				{
+					Question: "Can I get a refund on digital downloads?",
+					Answer:   "Sales are generally final due to the instant nature of digital products. However, if a download is significantly misrepresented, you may open a dispute for a review and potential refund.",
+				},
+			},
+		},
+		{
+			ID:    "payments",
+			Title: "Wallet & Payments",
+			Icon:  "fas fa-wallet",
+			Items: []FAQItem{
+				{
+					Question: "What forms of payment are accepted?",
+					Answer:   "Supported payment methods are Airtel Money, TNM Mpamba, and Bank transfer.",
+				},
+				{
+					Question: "How does the escrow system work?",
+					Answer:   fmt.Sprintf("When you pay for a session or gig via PayChangu, %s holds the funds securely. The tutor is only credited once the service is delivered, ensuring your money is protected.", appName),
+				},
+				{
+					Question: "What happens if I'm not satisfied with a session?",
+					Answer:   "You can open a dispute immediately after a session ends. Under the platform guarantee, payment is held and only released once the service is confirmed as delivered. Our support team will review complaints and lesson logs to determine if a full or partial refund is warranted.",
+				},
+			},
+		},
+		{
+			ID:    "tutors",
+			Title: "For Tutors",
+			Icon:  "fas fa-chalkboard-teacher",
+			Items: []FAQItem{
+				{
+					Question: fmt.Sprintf("How do I become a tutor on %s?", appName),
+					Answer:   "To apply: 1) Register for an account on the platform. 2) Submit your qualifications by uploading certificates or transcripts (applicants providing full transcripts have a higher chance of swift approval). 3) Wait for our review, which typically takes 2 to 3 business days.",
+				},
+				{
+					Question: "Are there platform fees for tutors?",
+					Answer:   fmt.Sprintf("Signing up, creating a profile, finding gigs, and listing classes is free. %s charges a 23%% commission on successful transactions to cover infrastructure, live video tools, and secure processing through PayChangu.", appName),
+				},
+				{
+					Question: "How much can I earn?",
+					Answer:   "There is no limit to what you can earn. Your earnings depend entirely on your set prices, availability, and student ratings.",
+				},
+				{
+					Question: "How do tutors get paid?",
+					Answer:   "Tutor earnings are accumulated in your platform wallet. Withdrawals can be requested at any time and are processed via PayChangu mobile wallets: TNM Mpamba, or Airtel Money.",
+				},
+			},
+		},
+	}
+}
+
+templ FaqPage(appName string) {
+	<div class="container mx-auto max-w-5xl p-4 md:p-6">
+		<div class="bg-sky-50 dark:bg-slate-800/50 rounded-xl p-4 md:p-6 mb-4 text-center border border-sky-100 dark:border-slate-800">
+			<h1 class="text-3xl md:text-3xl font-bold text-slate-900 dark:text-white mb-4">How can we help you?</h1>
+			<p class="text-slate-600 dark:text-slate-400 text-sm md:text-base mb-3">Search our knowledge base or browse categories below.</p>
+			<div class="max-w-xl mx-auto relative">
+				<i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+				<input
+					type="text"
+					placeholder="Type your question here..."
+					onkeyup="filterFAQs(this.value)"
+					class="w-full pl-12 pr-4 py-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-base shadow-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition-all dark:text-white"
+				/>
+			</div>
+		</div>
+		<div class="flex flex-col lg:flex-row gap-10">
+			<aside class="hidden lg:block w-64 shrink-0">
+				<nav class="sticky top-24 space-y-2">
+					<h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4 px-3">Categories</h3>
+					for _, category := range getFAQCategories(appName) {
+						<a
+							href={ templ.SafeURL("#" + category.ID) }
+							class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+						>
+							<div class="flex items-center justify-center w-6 h-6 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+								<i class={ category.Icon + " text-xs" }></i>
+							</div>
+							{ category.Title }
+						</a>
+					}
+				</nav>
+			</aside>
+			<div class="flex-grow space-y-12">
+				for _, category := range getFAQCategories(appName) {
+					<section id={ category.ID } class="scroll-mt-28 category-section">
+						<div class="flex items-center gap-3 mb-6">
+							<div class="flex items-center justify-center w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-400">
+								<i class={ category.Icon + " text-lg" }></i>
+							</div>
+							<h2 class="text-xl font-bold text-slate-900 dark:text-white">
+								{ category.Title }
+							</h2>
+						</div>
+						<div class="space-y-3">
+							for _, item := range category.Items {
+								<details class="group faq-item bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden transition-all duration-200 open:ring-1 open:ring-sky-500/20 open:border-sky-200 dark:open:border-sky-900">
+									<summary class="flex items-center justify-between gap-4 p-5 font-semibold text-slate-800 dark:text-slate-200 cursor-pointer list-none hover:text-sky-600 dark:hover:text-sky-400 transition-colors">
+										<span class="faq-question pr-4">{ item.Question }</span>
+										<span class="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full bg-slate-50 dark:bg-slate-800 group-open:bg-sky-50 dark:group-open:bg-sky-900/30 transition-colors">
+											<i class="fas fa-chevron-down text-sm text-slate-400 group-open:text-sky-600 dark:group-open:text-sky-400 group-open:-rotate-180 transition-transform duration-300"></i>
+										</span>
+									</summary>
+									<div class="px-5 pb-5 pt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+										<p class="faq-answer border-t border-slate-100 dark:border-slate-800 pt-4 mt-2">
+											{ item.Answer }
+										</p>
+									</div>
+								</details>
+							}
+						</div>
+					</section>
+				}
+				<div class="bg-gradient-to-br from-slate-900 to-slate-800 dark:from-slate-800 dark:to-slate-900 rounded-xl p-3 flex flex-col md:flex-row items-center justify-between gap-3 shadow-lg mt-4">
+					<div class="text-center md:text-left">
+						<h3 class="font-bold text-white text-xl mb-1">Still need help?</h3>
+						<p class="text-sm text-slate-300">Our support team is ready to assist you.</p>
+					</div>
+					<a
+						href={ templ.URL("/contact") }
+						class="whitespace-nowrap bg-sky-500 text-white px-6 py-3 rounded-xl text-sm font-bold hover:bg-sky-400 transition-colors shadow-md flex items-center gap-2"
+					>
+						<i class="fas fa-headset"></i>
+						Contact Support
+					</a>
+				</div>
+			</div>
+		</div>
+	</div>
+	<style>
+		details > summary::-webkit-details-marker {
+			display: none;
+		}
+	</style>
+	<script>
+		function filterFAQs(query) {
+			const q = query.toLowerCase().trim();
+			const items = document.querySelectorAll(".faq-item");
+
+			items.forEach((item) => {
+				const questionText = item
+					.querySelector(".faq-question")
+					.innerText.toLowerCase();
+				const answerText = item
+					.querySelector(".faq-answer")
+					.innerText.toLowerCase();
+				const isMatch = questionText.includes(q) || answerText.includes(q);
+
+				item.style.display = isMatch ? "block" : "none";
+
+				if (q.length > 0 && isMatch) {
+					item.setAttribute("open", "");
+				} else if (q.length === 0) {
+					item.removeAttribute("open");
+				}
+			});
+
+			document.querySelectorAll(".category-section").forEach((section) => {
+				const visibleItems = Array.from(
+					section.querySelectorAll(".faq-item"),
+				).some((i) => i.style.display !== "none");
+				section.style.display = visibleItems ? "block" : "none";
+			});
+		}
+	</script>
+}

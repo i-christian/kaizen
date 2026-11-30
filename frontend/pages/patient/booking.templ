@@ -1,0 +1,815 @@
+package student
+
+import "qlikrasen/internal/database"
+import "fmt"
+import "qlikrasen/internal/pkg/stringutil"
+import "qlikrasen/frontend/pkg/hubshell"
+import "encoding/json"
+import "time"
+import "qlikrasen/frontend/pkg/pagination"
+import "qlikrasen/frontend/pages/tutoring"
+import "qlikrasen/frontend/pkg/cards"
+import "github.com/google/uuid"
+import "github.com/Rhymond/go-money"
+import "qlikrasen/internal/pkg/timeutil"
+
+type SubjectInfo struct {
+	Name  string `json:"name"`
+	Level string `json:"level"`
+}
+
+func getSubjects(jsonBytes []byte) []SubjectInfo {
+	var subjects []SubjectInfo
+	if err := json.Unmarshal(jsonBytes, &subjects); err != nil {
+		return []SubjectInfo{}
+	}
+	return subjects
+}
+
+type AvailabilitySlot struct {
+	Day   int    `json:"day"`
+	Start string `json:"start"`
+	End   string `json:"end"`
+}
+
+func isCancelable(scheduledAt time.Time) bool {
+	return time.Until(scheduledAt) > 1*time.Hour
+}
+
+type TutorSearchResult struct {
+	TutorID      string
+	FullName     string
+	Bio          string
+	HourlyRate   float64
+	Rating       float64
+	SubjectName  string
+	SubjectLevel string
+	Availability []AvailabilitySlot
+}
+
+type BookingFormProps struct {
+	TutorID          string
+	Variants         []database.GetTutorBookingDetailsRow
+	TutorName        string
+	IsEligible       bool
+	IsTrialMandatory bool
+}
+
+type AvailableStartNode struct {
+	StartTime   time.Time `json:"start_time"`
+	MaxDuration int       `json:"max_duration_minutes"`
+}
+
+func isFutureSession(scheduledAt time.Time) bool {
+	return time.Now().Before(scheduledAt.Add(-30 * time.Minute))
+}
+
+templ TutorGrid(currentUserID uuid.UUID, results []database.SearchTutorsRow) {
+	if len(results) == 0 {
+		<div class="col-span-full">
+			@hubshell.HubEmptyState("No tutors found", "Try broadening your search or choosing 'Any Day'.", "", "")
+		</div>
+	} else {
+		for idx := range results {
+			@TutorCard(results[idx], currentUserID)
+		}
+	}
+}
+
+templ TutorCard(t database.SearchTutorsRow, currentUserID uuid.UUID) {
+	{{ isMine := t.TutorID == currentUserID }}
+	<div
+		class={ "group flex flex-col bg-white dark:bg-slate-800 rounded-2xl border p-5 transition-all duration-300 relative text-center sm:text-left",
+		templ.KV("border-sky-300 dark:border-sky-600 shadow-md shadow-sky-500/10", isMine),
+		templ.KV("border-slate-200/80 dark:border-slate-700 hover:shadow-2xl hover:shadow-sky-500/10 hover:border-sky-300 dark:hover:border-sky-600 hover:-translate-y-1", !isMine) }
+	>
+		if isMine {
+			<div class="absolute -top-3 -left-3 z-10 animate-in fade-in zoom-in duration-300">
+				<span class="bg-linear-to-tr from-sky-500 to-indigo-500 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-sky-500/30 border border-sky-300">
+					My Profile
+				</span>
+			</div>
+		}
+		if t.OffersFreeTrials.Valid {
+			if t.OffersFreeTrials.Bool {
+				<div class="absolute -top-3 -right-3 z-30 animate-in fade-in zoom-in duration-300">
+					<span class="bg-linear-to-tr from-emerald-400 to-emerald-600 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest shadow-lg shadow-emerald-500/30 border border-emerald-300">
+						Free Trial
+					</span>
+				</div>
+			}
+		}
+		<div class="flex flex-col sm:flex-row items-center sm:items-start gap-4 mb-4">
+			<div class="w-8 h-8 rounded-full bg-linear-to-tr from-sky-500 to-indigo-500 shrink-0 flex items-center justify-center text-xl font-black text-white shadow-md">
+				{ string(t.Username[0]) }
+			</div>
+			<div class="flex-1 min-w-0">
+				<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-1">
+					<h3 class="text-lg font-black text-slate-900 dark:text-white truncate group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+						{ t.Username }
+					</h3>
+					<div class="inline-flex items-center justify-center sm:justify-start gap-1 bg-slate-50 dark:bg-slate-700/50 px-2.5 py-1 rounded-lg">
+						<i class="fas fa-star text-amber-500 text-[10px]"></i>
+						<span class="text-xs font-bold text-slate-700 dark:text-slate-200">{ t.Rating }</span>
+					</div>
+				</div>
+				<p class="text-sm font-semibold text-sky-600 dark:text-sky-400 mb-2">
+					{ stringutil.FormatMoney(t.HourlyRate, money.MWK) }<span class="text-slate-400 dark:text-slate-500 text-xs font-normal">/ hour</span>
+				</p>
+			</div>
+		</div>
+		<p class="text-sm text-slate-500 dark:text-slate-400 line-clamp-3 mb-5 flex-1 leading-relaxed text-pretty wrap-break-word whitespace-pre-wrap">
+			if t.Bio.Valid && t.Bio.String != "" {
+				{ t.Bio.String }
+			} else {
+				<span class="italic opacity-70">Professional tutor ready to help you achieve your goals.</span>
+			}
+		</p>
+		<button
+			hx-get={ string(templ.URL(fmt.Sprintf("/marketplace/tutors/%s", t.TutorID))) }
+			hx-target="#modal-area"
+			class="btn w-full relative z-20 py-2.5 bg-slate-50 hover:bg-sky-50 dark:bg-slate-700/50 dark:hover:bg-sky-500/10 text-slate-700 hover:text-sky-600 dark:text-slate-300 dark:hover:text-sky-400 text-sm font-bold rounded-xl transition-colors border border-slate-200 dark:border-slate-600 hover:border-sky-200 dark:hover:border-sky-500/30 flex items-center justify-center gap-2"
+		>
+			View Profile
+		</button>
+	</div>
+}
+
+templ TutorProfileOverlay(canBook bool, tutor database.GetTutorBookingDetailsRow, variants []database.GetTutorBookingDetailsRow, currentUserID uuid.UUID, availableDays []string) {
+	{{ isMine := tutor.TutorID == currentUserID }}
+	@cards.ModalWrapper("profile-modal", "") {
+		<div class="p-2 border-b border-slate-100 dark:border-slate-700/50 flex justify-between items-start gap-4 relative">
+			<div class="flex items-center gap-4">
+				<div class="w-8 h-8 rounded-full bg-linear-to-tr from-sky-500 to-indigo-500 flex items-center justify-center text-xl font-black text-white shadow-md">
+					{ string(tutor.TutorName[0]) }
+				</div>
+				<div>
+					<h2 class="text-xl font-black text-slate-900 dark:text-white leading-tight flex items-center gap-2">
+						{ tutor.TutorName }
+						if isMine {
+							<span class="bg-linear-to-tr from-sky-500 to-indigo-500 text-white text-[9px] px-2 py-0.5 rounded-full uppercase tracking-widest shadow-sm">Your Profile</span>
+						}
+					</h2>
+					<div class="flex flex-wrap items-center gap-3 mt-1.5 text-sm">
+						<span class="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+							<i class="fas fa-star text-amber-500"></i> { tutor.Rating }
+						</span>
+						<span class="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+					</div>
+				</div>
+			</div>
+			<p class="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400 mt-2">
+				<i class="fas fa-tag opacity-70"></i> { stringutil.FormatMoney(tutor.HourlyRate, money.MWK) }/hr
+			</p>
+		</div>
+		<div class="p-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
+			<div class="mb-3">
+				<h4 class="text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest mb-3">About the Tutor</h4>
+				<p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed text-pretty wrap-break-word whitespace-pre-wrap">
+					if tutor.Bio.Valid && tutor.Bio.String != "" {
+						{ tutor.Bio.String }
+					} else {
+						<span class="italic opacity-70">This tutor hasn't provided a bio yet.</span>
+					}
+				</p>
+			</div>
+			<div class="mb-8">
+				<h4 class="text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest mb-3">Subjects & Expertise</h4>
+				<div class="flex flex-wrap gap-2">
+					for idx := range variants {
+						<div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-lg flex items-center gap-2">
+							<span class="text-sm font-bold text-slate-700 dark:text-slate-200">{ variants[idx].SubjectName.String }</span>
+							<span class="text-[10px] font-bold px-2 py-0.5 bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 rounded-md uppercase tracking-wider">
+								{ string(variants[idx].Level.IdentityEducationLevel) }
+							</span>
+						</div>
+					}
+				</div>
+			</div>
+			<div>
+				<h4 class="text-[11px] font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest mb-3">Availability</h4>
+				if len(availableDays) > 0 {
+					<div class="flex flex-wrap gap-2">
+						for _, day := range availableDays {
+							<div class="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50 rounded-lg flex items-center gap-2">
+								<i class="fas fa-calendar text-emerald-600 dark:text-emerald-400 text-[10px]"></i>
+								<span class="text-xs font-bold text-emerald-700 dark:text-emerald-400">{ day }</span>
+							</div>
+						}
+					</div>
+				} else {
+					<p class="text-sm text-slate-500 italic opacity-70">No specific availability has been set.</p>
+				}
+			</div>
+		</div>
+		<div class="p-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-700/50 flex justify-end gap-3">
+			<button
+				type="button"
+				onclick="document.getElementById('profile-modal').remove()"
+				class="btn btn-secondary"
+			>
+				Back
+			</button>
+			if canBook && len(availableDays) > 0 {
+				<a
+					href={ templ.URL(fmt.Sprintf("/student/booking/%s", tutor.TutorID)) }
+					class="btn btn-primary flex items-center justify-center"
+				>
+					<span class="btn-label">
+						Book Now
+					</span>
+				</a>
+			}
+		</div>
+	}
+}
+
+templ BookingRequestPage(props BookingFormProps) {
+	<div class="mx-auto p-4 space-y-4 animate-in fade-in duration-300">
+		<header class="flex items-center gap-4 pb-1 border-b border-slate-200 dark:border-slate-700">
+			<button
+				type="button"
+				onclick="history.back()"
+				class="text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2 text-sm bg-slate-100 dark:bg-slate-800/30 px-3 py-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800/60 hover:cursor-pointer"
+			>
+				<i class="fas fa-arrow-left text-xs"></i> <span class="hidden sm:inline">Back</span>
+			</button>
+			<div>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white">Book a Session</h1>
+				<p class="hidden lg:block text-sm text-slate-500">Select a subject and schedule your time with { props.TutorName }.</p>
+			</div>
+		</header>
+		<section class="p-3 max-w-5xl mx-auto">
+			<form
+				hx-post={ templ.URL("/student/bookings") }
+				hx-target="#content-area"
+				class="space-y-3"
+			>
+				<input type="hidden" name="tutor_id" value={ props.TutorID }/>
+				if props.IsEligible {
+					<div class="p-2 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/50 rounded-xl">
+						<label class="flex items-center gap-3 cursor-pointer">
+							if props.IsTrialMandatory {
+								<input type="hidden" name="is_free_trial" value="true"/>
+								<input type="checkbox" id="trial-checkbox" checked disabled class="checkbox checkbox-primary opacity-60"/>
+							} else {
+								<input
+									type="checkbox"
+									name="is_free_trial"
+									id="trial-checkbox"
+									class="checkbox checkbox-primary"
+									onchange="handleTrialToggle(this)"
+								/>
+							}
+							<div class="flex-1">
+								<p class="font-bold text-emerald-700 dark:text-emerald-400 leading-tight">Claim Free Trial</p>
+								<p class="text-sm text-emerald-600/70 dark:text-emerald-500 mt-1">Your first 30 minutes are absolutely free!</p>
+							</div>
+						</label>
+					</div>
+				} else {
+					<input type="hidden" name="is_free_trial" value="false"/>
+				}
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+					<div class="space-y-4">
+						<div>
+							<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Subject</label>
+							<select name="variant_id" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 cursor-pointer transition-all">
+								<option value="" disabled selected>Select a subject...</option>
+								for idx := range props.Variants {
+									<option value={ props.Variants[idx].VariantID.UUID.String() }>{ props.Variants[idx].SubjectName.String } ({ string(props.Variants[idx].Level.IdentityEducationLevel) })</option>
+								}
+							</select>
+						</div>
+						<div>
+							<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Topic</label>
+							<input
+								type="text"
+								name="topic"
+								required
+								maxlength="50"
+								minlength="5"
+								placeholder="E.g., Algebra Prep, Basic Spanish..."
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all"
+							/>
+						</div>
+						<div>
+							<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Description & Goals</label>
+							<textarea
+								name="description"
+								rows="3"
+								maxlength="1000"
+								minlength="10"
+								required
+								placeholder="Specific areas you need help with?"
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all resize-none"
+							></textarea>
+						</div>
+					</div>
+					<div class="space-y-4">
+						<div>
+							<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Date</label>
+							<input
+								type="date"
+								name="date"
+								required
+								hx-get={ templ.URL(fmt.Sprintf("/student/tutor/%s/slots", props.TutorID)) }
+								hx-trigger="change"
+								hx-target="#time-duration-wrapper"
+								hx-swap="innerHTML"
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all dark:[color-scheme:dark]"
+							/>
+						</div>
+						<div id="time-duration-wrapper" class="space-y-4">
+							<div>
+								<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5 opacity-60">Start Time</label>
+								<select disabled class="w-full bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-400 cursor-not-allowed">
+									<option>Select a date first...</option>
+								</select>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="pt-2 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3">
+					<button
+						type="button"
+						onclick="history.back()"
+						class="btn btn-outline border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+					>
+						Cancel
+					</button>
+					<button
+						type="submit"
+						hx-disabled-elt="this"
+						class="btn btn-primary"
+					>
+						if props.IsEligible && props.IsTrialMandatory {
+							<span class="btn-label"><i class="fas fa-gift mr-2"></i> Book Trial</span>
+						} else {
+							<span class="btn-label"><i class="fas fa-check mr-2"></i> Confirm Booking</span>
+						}
+						<span class="btn-loading hidden">
+							<span class="loading loading-sm mr-2"></span>
+						</span>
+					</button>
+				</div>
+			</form>
+		</section>
+		<script>
+			function handleTrialToggle(checkbox) {
+				const btn = checkbox
+					.closest("form")
+					.querySelector(".btn-primary .btn-label");
+				const durSelect = document.getElementById("duration-select");
+				const trialText = " (Not available for trials)";
+
+				if (checkbox.checked) {
+					btn.innerHTML = '<i class="fas fa-gift mr-2"></i> Book Free Trial';
+					if (durSelect) {
+						Array.from(durSelect.options).forEach((opt) => {
+							if (parseInt(opt.value) > 30) {
+								opt.disabled = true;
+								if (!opt.text.includes(trialText)) {
+									opt.text += trialText;
+								}
+							}
+						});
+						durSelect.value = "30";
+					}
+				} else {
+					btn.innerHTML = '<i class="fas fa-check mr-2"></i> Confirm Booking';
+					if (durSelect) {
+						Array.from(durSelect.options).forEach((opt) => {
+							opt.disabled = false;
+							opt.text = opt.text.replace(trialText, "");
+						});
+					}
+				}
+			}
+			function enforceMinDate() {
+				const dateInput = document.querySelector('input[name="date"]');
+				if (dateInput) {
+					const today = new Date();
+					const offset = today.getTimezoneOffset() * 60000;
+					const localISODate = new Date(today - offset)
+						.toISOString()
+						.split("T")[0];
+					dateInput.min = localISODate;
+				}
+			}
+
+			enforceMinDate();
+		</script>
+		if props.IsEligible && props.IsTrialMandatory {
+			<script>
+				function handleDurationSwap(evt) {
+					if (
+						evt.detail.target.id === "duration-container" ||
+						evt.detail.target.id === "time-duration-wrapper"
+					) {
+						const durSelect = document.getElementById("duration-select");
+						const trialText = " (Not available for trials)";
+
+						if (durSelect) {
+							Array.from(durSelect.options).forEach((opt) => {
+								if (parseInt(opt.value) > 30) {
+									opt.disabled = true;
+									if (!opt.text.includes(trialText)) {
+										opt.text += trialText;
+									}
+								}
+							});
+							durSelect.value = "30";
+						}
+					}
+				}
+
+				document.body.removeEventListener("htmx:afterSwap", handleDurationSwap);
+				document.body.addEventListener("htmx:afterSwap", handleDurationSwap);
+			</script>
+		}
+	</div>
+}
+
+templ SlotPicker(nodes []AvailableStartNode) {
+	<div>
+		<label class="block text-[10px] font-black uppercase text-slate-400 mb-1">Start Time</label>
+		if len(nodes) == 0 {
+			<select
+				disabled
+				class="w-full bg-rose-50 dark:bg-rose-900/10 border border-rose-200 dark:border-rose-800 rounded-lg px-3 py-2 text-sm text-rose-600 cursor-not-allowed"
+			>
+				<option>Unavailable</option>
+			</select>
+		} else {
+			<select
+				name="scheduled_at_raw"
+				required
+				hx-get={ templ.URL("/student/booking/durations") }
+				hx-trigger="change"
+				hx-swap="innerHTML"
+				hx-target="#duration-container"
+				class="select select-bordered select-sm"
+			>
+				<option value="" disabled selected>Select start time...</option>
+				for idx := range nodes {
+					<option value={ fmt.Sprintf("%s|%d", nodes[idx].StartTime.Format(time.RFC3339), nodes[idx].MaxDuration) }>
+						{ nodes[idx].StartTime.Format("15:04") }
+					</option>
+				}
+			</select>
+		}
+	</div>
+	<div id="duration-container">
+		<label class="block text-[10px] font-black uppercase text-slate-400 mb-1 opacity-60">Session Duration</label>
+		<select
+			disabled
+			class="select select-bordered select-sm cursor-not-allowed"
+		>
+			<option>Select time first...</option>
+		</select>
+	</div>
+}
+
+templ DurationPicker(maxMinutes int) {
+	<label class="block text-[10px] font-black uppercase text-slate-400 mb-1">Session Duration</label>
+	<select
+		name="duration_mins"
+		id="duration-select"
+		class="select select-bordered select-sm"
+	>
+		if maxMinutes >= 30 {
+			<option value="30">30 Minutes</option>
+		}
+		if maxMinutes >= 60 {
+			<option value="60" selected>1 Hour</option>
+		}
+		if maxMinutes >= 90 {
+			<option value="90">1.5 Hours</option>
+		}
+		if maxMinutes >= 120 {
+			<option value="120">2 Hours</option>
+		}
+	</select>
+}
+
+templ ScheduleFilter(currentStatus string) {
+	<form
+		hx-get={ templ.URL("/student/schedule") }
+		hx-target="#hub-content"
+		hx-trigger="change, input changed delay:300ms"
+		hx-push-url="true"
+		class="flex items-center gap-2"
+	>
+		<select
+			name="status"
+			class="select select-sm select-bordered rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs"
+		>
+			<option value="" selected?={ currentStatus == "" }>All Sessions</option>
+			<option value={ string(database.TutoringBookingStatusConfirmed) } selected?={ currentStatus == string(database.TutoringBookingStatusConfirmed) }>Confirmed</option>
+			<option value={ string(database.TutoringBookingStatusAwaitingPayment) } selected?={ currentStatus == string(database.TutoringBookingStatusAwaitingPayment) }>Awaiting Payment</option>
+			<option value={ string(database.TutoringBookingStatusCancelled) } selected?={ currentStatus == string(database.TutoringBookingStatusCancelled) }>Cancelled</option>
+			<option value={ string(database.TutoringBookingStatusCompleted) } selected?={ currentStatus == string(database.TutoringBookingStatusCompleted) }>Completed</option>
+			<option value={ string(database.TutoringBookingStatusDisputed) } selected?={ currentStatus == string(database.TutoringBookingStatusDisputed) }>Disputed</option>
+		</select>
+	</form>
+}
+
+templ StudentSchedulePage(timezone string, events []database.ListStudentUnifiedScheduleRow, currentPage, totalPages int, status string) {
+	<div class="space-y-4">
+		if len(events) == 0 {
+			@hubshell.HubEmptyState("No sessions found", "Try changing your filters or booking a new tutor.", "", "")
+		} else {
+			<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+				for idx := range events {
+					@StudentUnifiedScheduleCard(timezone, events[idx])
+				}
+			</div>
+			if totalPages > 1 {
+				@pagination.PaginationControls(
+					totalPages,
+					currentPage,
+					fmt.Sprintf("/student/schedule?status=%s", status),
+					"#content-area",
+				)
+			}
+		}
+	</div>
+}
+
+templ StudentUnifiedScheduleCard(timezone string, event database.ListStudentUnifiedScheduleRow) {
+	<div class="max-w-sm p-3.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl flex flex-col justify-between shadow-sm relative overflow-hidden">
+		if event.EventType == "group_class" {
+			<div class="absolute top-0 right-0 w-16 h-16 overflow-hidden">
+				<div class="bg-indigo-500 text-white text-[8px] font-bold uppercase tracking-widest text-center py-0.5 absolute top-3 -right-5 w-24 rotate-45 shadow-sm">
+					Class
+				</div>
+			</div>
+		}
+		<div>
+			<div class="flex justify-between items-start mb-1 pr-6">
+				<h4 class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">
+					if event.EventType == "group_class" {
+						{ event.ClassTitle }
+					} else {
+						{ event.SubjectName.String }
+					}
+				</h4>
+				if event.EventType == "one_to_one" {
+					if !event.IsFreeTrial {
+						<span class="text-xs font-black text-slate-900 dark:text-white shrink-0">{ stringutil.FormatMoney(event.Price, money.MWK) }</span>
+					} else {
+						<span class="bg-linear-to-tr from-emerald-400 to-emerald-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-widest">Free</span>
+					}
+				}
+			</div>
+			<div class="mb-1.5">
+				<span
+					class={ "px-1.5 py-0.5 text-[9px] font-bold uppercase rounded tracking-wider", 
+					templ.KV("bg-amber-100 text-amber-700 dark:bg-amber-900/30", event.Status == database.TutoringBookingStatusAwaitingPayment),
+					templ.KV("bg-green-100 text-green-700 dark:bg-green-900/30", event.Status == database.TutoringBookingStatusConfirmed),
+					templ.KV("bg-blue-100 text-blue-700 dark:bg-blue-900/30", event.Status == database.TutoringBookingStatusCompleted) }
+				>
+					{ stringutil.HumaniseWord(string(event.Status)) }
+				</span>
+			</div>
+			<div class="flex flex-wrap items-center text-[11px] text-slate-500 gap-x-2.5 gap-y-1">
+				<span class="flex items-center"><i class="fas fa-user text-sky-400 mr-1.5"></i>{ event.TutorName }</span>
+				<span class="flex items-center"><i class="fas fa-clock text-sky-400 mr-1.5"></i>{ timeutil.FormatToUserTimezone(event.ScheduledAt, timezone, "Jan 02 • 15:04") }</span>
+				if event.EventType == "group_class" {
+					<span class="flex items-center truncate max-w-[120px]"><i class="fas fa-book text-sky-400 mr-1.5"></i>{ event.SubjectName.String }</span>
+				}
+			</div>
+		</div>
+		<div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+			if event.Status == database.TutoringBookingStatusConfirmed || event.Status == database.TutoringBookingStatusCompleted || event.Status == database.TutoringBookingStatusAwaitingPayment || event.Status == database.TutoringBookingStatusPending {
+				<a
+					if event.EventType == "group_class" {
+						href={ templ.URL(fmt.Sprintf("/student/classes/sessions/%s/workspace", event.EventID)) }
+						hx-get={ templ.URL(fmt.Sprintf("/student/classes/sessions/%s/workspace", event.EventID)) }
+					} else {
+						href={ templ.URL(fmt.Sprintf("/student/bookings/%s/workspace", event.EventID)) }
+						hx-get={ templ.URL(fmt.Sprintf("/student/bookings/%s/workspace", event.EventID)) }
+					}
+					hx-target="#content-area"
+					hx-push-url="true"
+					title="View Workspace"
+					class="btn btn-sm btn-secondary"
+				>
+					<i class="fas fa-folder-open text-sky-500 mr-1.5"></i> <span class="hidden lg:inline">View</span>
+				</a>
+			}
+			if event.Status == database.TutoringBookingStatusAwaitingPayment {
+				if event.EventType == "one_to_one" && event.InvoiceID.Valid && event.InvoiceCreatedAt.Valid {
+					<button
+						hx-get={ templ.URL(fmt.Sprintf("/payments/modal/%s/%s", event.InvoiceID.UUID.String(), event.InvoiceCreatedAt.Time.Format(time.RFC3339Nano))) }
+						hx-target="#modal-area"
+						title="Pay now"
+						class="btn btn-sm btn-primary animate-pulse"
+					>
+						<i class="fas fa-credit-card mr-1.5"></i> <span class="hidden lg:inline">Pay</span>
+					</button>
+					<div class="flex items-center gap-1.5">
+						<button
+							hx-get={ templ.URL(fmt.Sprintf("/student/bookings/cancel-modal?booking_id=%s&subject=%s", event.EventID.String(), event.SubjectName.String)) }
+							hx-target="#modal-area"
+							title="Cancel booking"
+							class="btn btn-sm btn-danger px-2.5"
+						>
+							<i class="fas fa-trash"></i>
+						</button>
+						@messageTutorBtn(event.TutorID.String())
+					</div>
+				}
+			} else if event.Status == database.TutoringBookingStatusConfirmed {
+				if tutoring.IsJoinWindowActive(event.ScheduledAt, event.DurationMinutes) {
+					<div class="flex items-center gap-1.5 flex-1 justify-end">
+						<a
+							if event.EventType == "group_class" {
+								href={ templ.URL(fmt.Sprintf("/student/classes/sessions/%s/join", event.EventID)) }
+							} else {
+								href={ templ.URL(fmt.Sprintf("/student/sessions/%s/join", event.EventID)) }
+							}
+							class="btn btn-sm btn-secondary animate-pulse flex-1 justify-center"
+						>
+							<i class="fas fa-video text-emerald-500 mr-1.5"></i> Join Now
+						</a>
+						@messageTutorBtn(event.TutorID.String())
+					</div>
+				} else if isFutureSession(event.ScheduledAt) {
+					<div class="flex items-center gap-1.5 flex-1">
+						<button
+							title={ "Opens " + timeutil.FormatToUserTimezone(event.ScheduledAt.Add(-30*time.Minute), timezone, "15:04") }
+							disabled
+							class="flex-1 btn btn-sm btn-ghost text-slate-400 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 whitespace-nowrap px-1"
+						>
+							<i class="fas fa-lock-open mr-1.5 text-slate-400"></i> { timeutil.FormatToUserTimezone(event.ScheduledAt.Add(-30 * time.Minute), timezone, "15:04") }
+						</button>
+						if event.EventType == "one_to_one" && isCancelable(event.ScheduledAt) {
+							<button
+								hx-get={ templ.URL(fmt.Sprintf("/student/bookings/cancel-modal?booking_id=%s&subject=%s", event.EventID.String(), event.SubjectName.String)) }
+								title="Cancel"
+								hx-target="#modal-area"
+								class="btn btn-sm btn-ghost border border-slate-200 dark:border-slate-700 px-2.5"
+							>
+								<i class="fas fa-times text-red-500"></i>
+							</button>
+						}
+					</div>
+					@messageTutorBtn(event.TutorID.String())
+				} else {
+					<div class="flex items-center gap-1.5 flex-1 justify-end">
+						<span class="text-[11px] text-slate-400 italic">Session ended</span>
+						@messageTutorBtn(event.TutorID.String())
+					</div>
+				}
+			} else if event.Status == database.TutoringBookingStatusCompleted {
+				<div class="flex items-center gap-1.5 flex-1">
+					if event.EventType == "one_to_one" {
+						if event.HasReviewed {
+							<button
+								disabled
+								class="flex-1 btn btn-sm btn-ghost cursor-not-allowed border border-slate-200 dark:border-slate-700"
+								title="Reviewed"
+							>
+								<i class="fas fa-check text-green-500"></i>
+							</button>
+						} else {
+							<button
+								hx-get={ templ.URL(fmt.Sprintf("/reviews/modal?target=tutor&target_id=%s&context_type=%s&context_id=%s", event.TutorID.String(), string(database.ReviewsContextTypeBooking), event.EventID.String())) }
+								title="Rate"
+								hx-target="#modal-area"
+								class="flex-1 btn btn-sm btn-success"
+							>
+								<i class="fas fa-star mr-1.5"></i>
+							</button>
+						}
+						<button
+							hx-get={ templ.URL(fmt.Sprintf("/disputes/modal?target_type=booking&target_id=%s", event.EventID.String())) }
+							hx-target="#modal-area"
+							class="flex-1 btn btn-sm btn-outline border-red-200 text-red-500 hover:bg-red-50 hover:border-red-300 dark:border-red-900/50 dark:hover:bg-red-900/20 px-2"
+							title="Report"
+						>
+							<i class="fas fa-flag mr-1.5"></i>
+						</button>
+					}
+				</div>
+				@messageTutorBtn(event.TutorID.String())
+			} else if event.Status == database.TutoringBookingStatusCancelled {
+				<div class="flex items-center gap-1.5 flex-1">
+					<button class="flex-1 btn btn-sm btn-ghost text-slate-400 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 cursor-not-allowed" disabled>
+						Cancelled
+					</button>
+					if event.EventType == "one_to_one" {
+						<button
+							hx-get={ templ.URL(fmt.Sprintf("/student/bookings/delete-modal?booking_id=%s&topic=%s", event.EventID.String(), event.SubjectName.String)) }
+							hx-target="#modal-area"
+							class="btn btn-sm btn-ghost text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 border border-slate-200 dark:border-slate-700 px-3 transition-colors"
+							title="Delete Booking"
+						>
+							<i class="fas fa-trash-alt"></i>
+						</button>
+					}
+				</div>
+				@messageTutorBtn(event.TutorID.String())
+			}
+		</div>
+	</div>
+}
+
+templ messageTutorBtn(tutorID string) {
+	<a
+		href={ string(templ.URL(fmt.Sprintf("/chat/direct/%s", tutorID))) }
+		title="Chat with Tutor"
+		class="btn btn-sm btn-secondary px-2.5"
+	>
+		<i class="fas fa-comment-dots text-sky-500"></i>
+	</a>
+}
+
+templ CancelBookingModal(bookingID, subject string) {
+	@cards.ModalWrapper("cancel-modal", "Cancel Session") {
+		<div class="space-y-4">
+			<div class="w-16 h-16 bg-rose-100 dark:bg-rose-900/30 rounded-full flex items-center justify-center mx-auto mb-2">
+				<i class="fas fa-calendar-times text-rose-600 text-2xl"></i>
+			</div>
+			<div class="text-center">
+				<p class="text-sm text-slate-500 dark:text-slate-400">
+					Are you sure you want to cancel your <span class="font-bold text-slate-800 dark:text-slate-200">{ subject }</span> session?
+				</p>
+				<p class="text-xs text-rose-500 mt-2 font-medium">
+					This action is irreversible.
+				</p>
+			</div>
+			<div class="flex gap-4 justify-end mt-6">
+				<button
+					type="button"
+					onclick="document.getElementById('cancel-modal').remove()"
+					class="btn btn-ghost"
+				>
+					Back
+				</button>
+				<button
+					hx-put={ templ.URL(fmt.Sprintf("/student/bookings/%s", bookingID)) }
+					hx-target="#content-area"
+					hx-push-url="false"
+					class="btn btn-danger"
+					title="Cancel Booking"
+				>
+					<span class="btn-label">
+						Confirm
+					</span>
+					<span class="btn-loading">
+						<span class="loading loading-sm mr-2"></span> Processing...
+					</span>
+				</button>
+			</div>
+		</div>
+	}
+}
+
+templ DeleteBookingModal(bookingID, topic string) {
+	@cards.ModalWrapper("delete-modal", "Delete Session") {
+		<div class="space-y-4">
+			<div class="w-16 h-16 bg-rose-100 dark:bg-rose-900/30 rounded-full flex items-center justify-center mx-auto mb-2 shadow-inner border border-rose-200 dark:border-rose-800">
+				<i class="fas fa-trash-alt text-rose-600 text-2xl group-hover:scale-110 transition-transform"></i>
+			</div>
+			<div class="text-center">
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					Are you sure you want to permanently delete the cancelled session 
+					if topic != "" {
+						<span class="font-bold text-slate-800 dark:text-slate-200">"{ topic }"</span>?
+					} else {
+						<span class="font-bold text-slate-800 dark:text-slate-200">this session</span>?
+					}
+				</p>
+				<p class="text-[11px] uppercase tracking-wider text-rose-500 mt-3 font-bold bg-rose-50 dark:bg-rose-500/10 py-1.5 rounded-md border border-rose-100 dark:border-rose-500/20">
+					This will remove it from your schedule
+				</p>
+			</div>
+			<div class="flex gap-4 justify-end mt-6">
+				<button
+					type="button"
+					onclick="document.getElementById('delete-modal').remove()"
+					class="btn btn-ghost"
+				>
+					Cancel
+				</button>
+				<button
+					hx-delete={ templ.URL(fmt.Sprintf("/student/bookings/%s/delete-booking", bookingID)) }
+					hx-target="#content-area"
+					hx-push-url="false"
+					class="btn bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-500/20"
+					title="Delete Booking"
+				>
+					<span class="btn-label flex items-center gap-2">
+						<i class="fas fa-trash"></i> Confirm
+					</span>
+					<span class="btn-loading hidden">
+						<span class="loading loading-sm mr-2"></span> Processing...
+					</span>
+				</button>
+			</div>
+		</div>
+	}
+}

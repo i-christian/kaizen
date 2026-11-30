@@ -1,0 +1,163 @@
+package formutils
+
+import "qlikrasen/internal/pkg/form"
+import "strings"
+
+// GetError is a helper to get error message safely
+func GetError(f *form.Form, field string) string {
+	if f != nil && f.Validator != nil {
+		return f.Validator.Errors[field]
+	}
+	return ""
+}
+
+// ShowError renders the error message for a field if it exists
+templ ShowError(f *form.Form, field string) {
+	if msg := GetError(f, field); msg != "" {
+		<p class="text-red-500 text-xs mt-1" role="alert">{ msg }</p>
+	}
+}
+
+// GetValue is a helper to get value safely for repopulation
+func GetValue(f *form.Form, field string) string {
+	if f != nil {
+		return f.Get(field)
+	}
+	return ""
+}
+
+// GetDefault checks the form for a value first (useful
+// for re-rendering after a validation error), otherwise it uses the provided database fallback.
+func GetDefault(f *form.Form, field string, fallback string) string {
+	val := GetValue(f, field)
+	if val != "" {
+		return val
+	}
+	return fallback
+}
+
+// InputClass is a helper for input styling based on presence of an error
+func InputClass(f *form.Form, field string) string {
+	base := "w-full bg-slate-50 border rounded-md p-3 focus:outline-none dark:bg-slate-700 dark:border-slate-600 dark:text-slate-300 "
+	if GetError(f, field) != "" {
+		return base + "border-red-500 ring-1 ring-red-500"
+	}
+	return base + "border-gray-300 focus:ring-2 focus:ring-blue-500"
+}
+
+// InputPassword component is helper password input fields
+templ InputPassword(placeholder, id, name string) {
+	<div class="flex flex-col gap-1">
+		<section class="relative">
+			<input
+				type="password"
+				if strings.TrimSpace(id) !="" {
+					id={ id }
+				} else {
+					id="password"
+				}
+				if strings.TrimSpace(name) != "" {
+					name={ name }
+				} else {
+					name="password"
+				}
+				required
+				autocomplete="current-password"
+				data-password
+				class="bg-slate-50 border border-slate-300 rounded-md focus:outline-none dark:bg-slate-700 dark:border-slate-600 dark:text-slate-300 p-3 focus:ring-2 focus:ring-sky-500 w-full pr-20"
+				placeholder={ placeholder }
+			/>
+			<button
+				type="button"
+				data-toggle-password
+				class="hover:cursor-pointer absolute inset-y-0 right-10 flex items-center p-1 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors"
+				aria-label="Toggle password visibility"
+			>
+				<span data-eye><i class="fas fa-eye text-lg"></i></span>
+				<span data-eye-off class="hidden"><i class="fas fa-eye-slash text-lg"></i></span>
+			</button>
+			<div
+				data-capslock
+				class="absolute inset-y-0 right-3 hidden items-center text-amber-500"
+				title="Caps Lock is on"
+			>
+				<i class="fas fa-arrow-up-a-z"></i>
+			</div>
+		</section>
+		<p
+			data-capslock-text
+			class="hidden text-xs text-amber-500 mt-1 font-medium"
+		>
+			Caps Lock is on
+		</p>
+	</div>
+}
+
+templ WorkspaceValidationScript() {
+	<script>
+		function showClientToast(message, type) {
+			const container = document.getElementById("toast-container");
+			if (!container) return;
+
+			const isError = type === "error";
+			const bgClass = isError
+				? "bg-red-600 text-white"
+				: "bg-green-600 text-white";
+			const iconClass = isError ? "fa-exclamation-circle" : "fa-check-circle";
+
+			const toastHtml = `
+				<div role="status" aria-live="polite" class="pointer-events-auto w-full rounded-xl shadow-xl px-4 py-4 text-sm flex items-start gap-3 transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${bgClass}" data-timeout="4000">
+					<span aria-hidden="true"><i class="fas ${iconClass}"></i></span>
+					<p class="flex-1">${message}</p>
+					<button
+					type="button" class="text-xl leading-none opacity-70 hover:opacity-100 hover:cursor-pointer" aria-label="Dismiss notification" onclick="this.parentElement.remove()">×</button>
+				</div>
+			`;
+
+			container.insertAdjacentHTML("afterbegin", toastHtml);
+
+			const el = container.firstElementChild;
+			setTimeout(() => {
+				el.classList.add("opacity-0", "translate-x-4");
+				setTimeout(() => el.remove(), 300);
+			}, 4000);
+		}
+
+		function validateWorkspaceFile(input, maxBytes) {
+			const file = input.files[0];
+			if (!file) return;
+
+			const maxSizeMB = maxBytes / 1024 / 1024;
+			const allowedTypes = [
+				"application/pdf",
+				"application/vnd.ms-powerpoint",
+				"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+				"application/msword",
+				"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+				"image/jpeg",
+				"image/png",
+				"image/webp",
+			];
+
+			if (!allowedTypes.includes(file.type)) {
+				showClientToast(
+					"Invalid file type. Only PDF, PPT, DOC, and Images allowed.",
+					"error",
+				);
+				input.value = "";
+				return;
+			}
+
+			if (file.size > maxBytes) {
+				showClientToast(
+					`File is too large. Maximum size is ${maxSizeMB}MB.`,
+					"error",
+				);
+				input.value = "";
+				return;
+			}
+
+			input.form.requestSubmit();
+		}
+	</script>
+}

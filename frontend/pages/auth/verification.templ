@@ -1,0 +1,123 @@
+package auth
+
+import "qlikrasen/internal/pkg/form"
+
+// VerificationPending tells the user to check their email.
+// This is the landing page after Registration or when a restricted user tries to access a protected route.
+templ VerificationPending() {
+	<div class=" p-4 text-center w-full max-w-md">
+		<div class="flex justify-center mb-4">
+			<div class="bg-sky-100 p-3 rounded-full text-sky-600">
+				<i class="fas fa-envelope-open-text text-3xl"></i>
+			</div>
+		</div>
+		<h1 class="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">Verify Your Email</h1>
+		<p class="text-slate-600 dark:text-slate-300 mb-6">
+			We've sent a verification link to your email address. Please check your inbox (and spam folder) and click the link to activate your account.
+		</p>
+		<div class="border-t border-slate-200 dark:border-slate-700 pt-4">
+			<p class="text-sm text-slate-500 dark:text-slate-400 mb-2">Didn't receive the email?</p>
+			<a
+				href={ templ.URL("/resend-verification") }
+				class="text-sky-600 font-medium hover:underline text-sm"
+			>
+				Click here to resend
+			</a>
+		</div>
+		<div class="mt-4">
+			<a
+				href={ templ.URL("/") }
+				class="text-slate-500 hover:text-slate-700 text-sm"
+			>Return Home</a>
+		</div>
+	</div>
+}
+
+// VerificationResult displays the outcome of the email verification attempt.
+templ VerificationResult(title, message string, isSuccess bool) {
+	<div class="p-4 text-center w-full max-w-md">
+		if isSuccess {
+			<h1 class="text-2xl font-bold text-green-600 mb-4">{ title }</h1>
+			<p class="text-slate-600 dark:text-slate-300">{ message }</p>
+			<a
+				href={ templ.URL("/login") }
+				class="mt-6 inline-block bg-sky-600 text-white font-semibold rounded-md py-2 px-4 hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 hover:cursor-pointer"
+			>
+				Go to Login
+			</a>
+		} else {
+			<h1 class="text-2xl font-bold text-red-600 mb-4">{ title }</h1>
+			<p class="text-slate-600 dark:text-slate-300">{ message }</p>
+			<a
+				href={ templ.URL("/resend-verification") }
+				class="mt-6 inline-block bg-sky-600 text-white font-semibold rounded-md py-2 px-4 hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 hover:cursor-pointer"
+			>
+				Resend Email
+			</a>
+		}
+	</div>
+}
+
+// ResendVerificationForm provides a form for users to request a new verification email.
+templ ResendVerificationForm(userEmail string, f *form.Form) {
+	<form
+		hx-post={ templ.URL("/resend-verification") }
+		hx-target="#auth-section"
+		class=" p-4 w-full max-w-md"
+		novalidate
+	>
+		<fieldset class="flex flex-col gap-4">
+			<legend class="text-center text-2xl font-semibold text-sky-600 mb-4">
+				Resend Verification Email
+			</legend>
+			if f != nil && f.Validator.Errors["generic"] != "" {
+				<div role="alert" class="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/40">
+					{ f.Validator.Errors["generic"] }
+				</div>
+			}
+			<p class="text-slate-600 dark:text-slate-400 text-sm text-center mb-2">
+				Enter your email address, and we will send a new link to verify your account.
+			</p>
+			<label for="email" class="flex flex-col gap-1 text-left">
+				<span class="font-medium text-slate-700 dark:text-slate-300">Email</span>
+				<input
+					type="email"
+					id="email"
+					name="email"
+					placeholder="Enter your email"
+					value={ userEmail }
+					required
+					autocomplete="email"
+					class={ "border rounded-md p-3 focus:outline-none focus:ring-2 focus:ring-sky-500", templ.KV("border-red-500", f != nil && f.Validator.Errors["email"] != ""), templ.KV("border-slate-300 dark:border-slate-700", f == nil || f.Validator.Errors["email"] == "") }
+				/>
+				if f != nil && f.Validator.Errors["email"] != "" {
+					<span class="text-xs text-red-500 mt-1">{ f.Validator.Errors["email"] }</span>
+				}
+			</label>
+			<button
+				type="submit"
+				hx-disabled-elt="this"
+				class="btn bg-sky-600 text-white font-semibold rounded-md py-3 mt-4 hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500 hover:cursor-pointer transition-colors"
+			>
+				Send Verification Link
+			</button>
+			<div class="text-center mt-2">
+				<a href={ templ.URL("/login") } class="text-sky-600 hover:underline text-sm font-medium">
+					Back to Login
+				</a>
+			</div>
+		</fieldset>
+	</form>
+}
+
+// ResendVerificationResult displays a confirmation message after the form submission.
+templ ResendVerificationResult(message string) {
+	<section class=" p-5 w-full max-w-md flex-col items-center justify-center">
+		<div class="text-green-600 text-xl text-center p-2">
+			{ message }
+		</div>
+		<div class="text-center mt-2">
+			<a href={ templ.URL("/") } class="text-sky-600 hover:underline">Back</a>
+		</div>
+	</section>
+}

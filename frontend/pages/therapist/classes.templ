@@ -1,0 +1,798 @@
+package tutor
+
+import (
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/hubshell"
+	"qlikrasen/internal/pkg/stringutil"
+	"fmt"
+	"qlikrasen/frontend/pkg/pagination"
+	"qlikrasen/internal/pkg/form"
+	"qlikrasen/frontend/pkg/formutils"
+	"time"
+	"github.com/google/uuid"
+	"qlikrasen/frontend/pkg/cards"
+	"github.com/Rhymond/go-money"
+)
+
+templ TutorClassFilter(currentStatus string) {
+	<div class="flex items-center gap-2">
+		<div class="relative">
+			<select
+				id="class-status-filter"
+				name="status"
+				hx-get={ templ.URL("/tutor/classes") }
+				hx-target="#hub-content"
+				hx-push-url="true"
+				class="select select-sm select-bordered rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs"
+			>
+				<option value="" selected?={ currentStatus == "" }>All Classes</option>
+				<option value="draft" selected?={ currentStatus == string(database.TutoringClassStatusDraft) }>Drafts</option>
+				<option value="active" selected?={ currentStatus == string(database.TutoringClassStatusActive) }>Active</option>
+			</select>
+		</div>
+	</div>
+}
+
+templ ManageClassesHub(classes []database.ListTutorGroupClassesRow, currentPage, totalPages int, status string) {
+	<div class="space-y-4">
+		if len(classes) == 0 {
+			@hubshell.HubEmptyState("No group classes found", "Create a recurring class to teach multiple students at once.", "", "")
+		} else {
+			<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+				for idx := range classes {
+					@TutorClassCard(classes[idx])
+				}
+			</div>
+			if totalPages > 1 {
+				@pagination.PaginationControls(
+					totalPages,
+					currentPage,
+					fmt.Sprintf("/tutor/classes?status=%s", status),
+					"#hub-content",
+				)
+			}
+		}
+	</div>
+}
+
+templ TutorClassCard(c database.ListTutorGroupClassesRow) {
+	<div class="max-w-sm p-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl flex flex-col justify-between shadow-sm">
+		<div>
+			<div class="flex justify-between items-start mb-1">
+				<h4 class="font-bold text-base text-slate-800 dark:text-slate-100 truncate pr-2">{ c.Title }</h4>
+				<span class="text-sm font-black text-slate-900 dark:text-white shrink-0">
+					{ stringutil.FormatMoney(c.Price, money.MWK) }<span class="text-[10px] text-slate-500 font-normal"></span>
+				</span>
+			</div>
+			<div class="mb-4 flex items-center gap-2">
+				<span
+					class={ "px-1.5 py-0.5 text-[9px] font-bold uppercase rounded tracking-wider", 
+					templ.KV("bg-blue-100 text-blue-700 dark:bg-blue-900/30", c.Status == database.TutoringClassStatusDraft),
+					templ.KV("bg-green-100 text-green-700 dark:bg-green-900/30", c.Status == database.TutoringClassStatusActive),
+                    templ.KV("bg-slate-100 text-slate-700 dark:bg-slate-800", c.Status == database.TutoringClassStatusCompleted) }
+				>
+					{ string(c.Status) }
+				</span>
+				if c.EndDate.Valid && c.Status != database.TutoringClassStatusCompleted {
+					<span class="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded tracking-wider bg-rose-100 text-rose-700 dark:bg-rose-900/30 flex items-center gap-1">
+						<i class="fas fa-clock"></i> Ends { c.EndDate.Time.Format("Jan 02") }
+					</span>
+				}
+			</div>
+			<div class="flex flex-wrap items-center text-xs text-slate-500 gap-x-3 gap-y-1">
+				<span
+					class="flex items-center"
+					title="Subject"
+				>
+					if c.SubjectName.Valid {
+						<i class="fas fa-book text-sky-400 mr-1.5"></i>{ c.SubjectName.String }
+					}
+					if c.SubjectName.Valid {
+						<span>({ c.Level.IdentityEducationLevel })</span>
+					}
+				</span>
+				<span
+					class="flex items-center"
+					title="Capacity"
+				><i class="fas fa-users text-sky-400 mr-1.5"></i>{ fmt.Sprint(c.CurrentEnrollment) } Enrolled</span>
+			</div>
+		</div>
+		<div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 grid grid-cols-3 gap-2">
+			<button
+				hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/roster", c.ClassID.String())) }
+				hx-target="#content-area"
+				hx-push-url="true"
+				title="Class details"
+				class="w-full btn btn-outline min-h-0 h-9 text-xs border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
+			>
+				<i class="fas fa-users mr-1.5"></i>
+			</button>
+			<button
+				hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/sessions", c.ClassID.String())) }
+				hx-target="#content-area"
+				hx-push-url="true"
+				title="View class sessions"
+				class="w-full btn btn-outline min-h-0 h-9 text-xs border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
+			>
+				<i class="fas fa-calendar-alt mr-1.5"></i>
+			</button>
+			if c.Status == database.TutoringClassStatusDraft {
+				<button
+					hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/delete-draft", c.ClassID.String())) }
+					hx-target="#modal-area"
+					title="Delete Draft"
+					class="w-full shrink-0 flex items-center justify-center btn btn-outline min-h-0 h-9 text-xs border-rose-200 text-rose-500 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-900/20 px-0"
+				>
+					<i class="fas fa-trash-alt"></i>
+				</button>
+			} else if c.CurrentEnrollment == 0 || c.Status == database.TutoringClassStatusCompleted {
+				<button
+					hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/delete", c.ClassID.String())) }
+					hx-target="#modal-area"
+					title="Delete Class"
+					class="w-full shrink-0 flex items-center justify-center btn btn-outline min-h-0 h-9 text-xs border-rose-200 text-rose-500 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-900/20 px-0"
+				>
+					<i class="fas fa-trash-alt"></i>
+				</button>
+			}
+		</div>
+	</div>
+}
+
+templ CreateClassPage(maxClassCapacity int, minPrice, currency string, subjects []SubjectOption, f *form.Form) {
+	<div class="mx-auto  p-4  space-y-2 animate-in fade-in duration-300">
+		<div class="flex items-center gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+			<a
+				href={ templ.URL("/tutor/classes") }
+				hx-get={ templ.URL("/tutor/classes") }
+				hx-push-url="true"
+				hx-target="#content-area"
+				title="Classes"
+				class="text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2 text-sm bg-slate-100 dark:bg-slate-800/30 px-3 py-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800/60 hover:cursor-pointer"
+			>
+				<i class="fas fa-arrow-left text-xs"></i> <span class="hidden sm:inline">Back</span>
+			</a>
+			<div>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white">Create Group Class</h1>
+				<p class="hidden lg:block text-sm text-slate-500">Draft a new recurring class or workshop. You can review and publish it later.</p>
+			</div>
+		</div>
+		<div class="max-w-5xl mx-auto p-3 ">
+			if formutils.GetError(f, "generic") != "" {
+				<div class="mb-3 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm font-bold flex items-center gap-3">
+					<i class="fas fa-exclamation-circle text-lg"></i>
+					{ formutils.GetError(f, "generic") }
+				</div>
+			}
+			<form
+				hx-post={ templ.URL("/tutor/classes/new") }
+				hx-target="#content-area"
+				class="space-y-4"
+			>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+					<div class="space-y-4">
+						<div>
+							<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Class Title</label>
+							<input
+								required
+								type="text"
+								name="title"
+								value={ formutils.GetValue(f, "title") }
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all"
+								placeholder="e.g. Advanced Calculus Masterclass"
+							/>
+							@formutils.ShowError(f, "title")
+						</div>
+						<div>
+							<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Description</label>
+							<textarea
+								name="description"
+								required
+								maxlength="250"
+								rows="4"
+								class="p-4 w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all resize-none"
+								placeholder="What will students learn in this class?"
+							>{ formutils.GetValue(f, "description") }</textarea>
+							@formutils.ShowError(f, "description")
+							<p class="text-[10px] text-slate-400 text-right mt-1">Max 250 characters</p>
+						</div>
+						<div>
+							<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Class Type</label>
+							<select
+								required
+								id="class-type-select"
+								name="class_type"
+								onchange="toggleVariantRequirement()"
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:border-sky-500 transition-all"
+							>
+								<option
+									value=""
+									disabled
+									selected?={ formutils.GetValue(f, "class_type") == "" }
+								>Select class type...</option>
+								<option
+									value={ string(database.TutoringClassTypeRecurring) }
+									selected?={ formutils.GetValue(f, "class_type") == string(database.TutoringClassTypeRecurring) }
+								>Recurring (Monthly)</option>
+								<option
+									value={ string(database.TutoringClassTypeWorkshop) }
+									selected?={ formutils.GetValue(f, "class_type") == string(database.TutoringClassTypeWorkshop) }
+								>One-Time (Fixed)</option>
+							</select>
+							<p class="text-[11px] text-slate-500 mt-2 leading-relaxed">
+								<strong class="text-slate-700 dark:text-slate-300">Recurring:</strong> Ongoing classes billed monthly. Requires a subject.
+								<br/>
+								<strong class="text-slate-700 dark:text-slate-300">One-Time:</strong> Fixed-duration workshops. Subject is optional. Billed once.
+							</p>
+							@formutils.ShowError(f, "class_type")
+						</div>
+						<div>
+							<label id="subject-label" class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+								Subject <span id="subject-required-indicator" class="text-rose-500">*</span>
+							</label>
+							<select
+								id="variant-select"
+								name="variant_id"
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:border-sky-500 transition-all"
+							>
+								<option
+									value=""
+									disabled
+									selected?={ formutils.GetValue(f, "variant_id") == "" }
+								>Select an approved subject...</option>
+								for idx := range subjects {
+									<option
+										value={ subjects[idx].VariantID }
+										selected?={ formutils.GetValue(f, "variant_id") == subjects[idx].VariantID }
+									>{ subjects[idx].DisplayName }</option>
+								}
+							</select>
+							@formutils.ShowError(f, "variant_id")
+						</div>
+					</div>
+					<div class="space-y-4">
+						<div class="grid grid-cols-2 gap-4">
+							<div>
+								<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Price</label>
+								<div class="relative">
+									<span class="absolute left-3 top-3 text-slate-400 font-bold">{ currency }</span>
+									<input
+										required
+										type="number"
+										step="0.01"
+										min={ minPrice }
+										name="price"
+										value={ formutils.GetValue(f, "price") }
+										class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 pl-15 text-emerald-600 dark:text-emerald-400 font-mono focus:outline-none focus:border-emerald-500 transition-all"
+										placeholder={ minPrice }
+									/>
+								</div>
+								@formutils.ShowError(f, "price")
+							</div>
+							<div>
+								<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Max Capacity</label>
+								<div class="relative">
+									<span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><i class="fas fa-users"></i></span>
+									<input
+										required
+										type="number"
+										name="max_capacity"
+										min="2"
+										max={ fmt.Sprint(maxClassCapacity) }
+										value={ formutils.GetValue(f, "max_capacity") }
+										class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-3 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 transition-all"
+										placeholder="15"
+									/>
+								</div>
+								@formutils.ShowError(f, "max_capacity")
+							</div>
+						</div>
+						<div>
+							<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Start Date</label>
+							<input
+								type="date"
+								name="start_date"
+								required
+								min={ time.Now().Format(time.DateOnly) }
+								value={ formutils.GetValue(f, "start_date") }
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-sky-500 transition-all dark:[color-scheme:dark]"
+							/>
+							@formutils.ShowError(f, "start_date")
+						</div>
+						<div class="pt-4 border-t border-slate-100 dark:border-slate-700/50">
+							<div class="flex justify-between items-end mb-3">
+								<div>
+									<h3 class="text-sm font-black text-slate-900 dark:text-white">Weekly Schedule</h3>
+									<p class="text-xs text-slate-500">Max one session per day. Up to 7 days a week.</p>
+								</div>
+								<button
+									type="button"
+									onclick="addScheduleRow()"
+									class="btn text-xs font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300 flex items-center gap-1 bg-sky-50 dark:bg-sky-900/30 px-2 py-1 rounded-lg transition-colors"
+								>
+									<i class="fas fa-plus"></i> Add Day
+								</button>
+							</div>
+							<div id="schedules-container" class="space-y-3">
+								<div class="schedule-row flex items-center gap-2 p-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl">
+									<select required name="schedule_day[]" class="flex-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-sky-500">
+										for idx, day := range stringutil.DaysOfWeek() {
+											<option value={ fmt.Sprint(idx) }>{ day }</option>
+										}
+									</select>
+									<input
+										required
+										type="time"
+										name="schedule_time[]"
+										class="flex-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 dark:[color-scheme:dark]"
+									/>
+									<select
+										required
+										name="schedule_duration[]"
+										class="flex-1 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+									>
+										<option value="30">30 mins</option>
+										<option value="45">45 mins</option>
+										<option value="60" selected>60 mins</option>
+										<option value="90">90 mins</option>
+										<option value="120">120 mins</option>
+									</select>
+									<div class="w-8"></div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="pt-3 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3">
+					<button
+						type="button"
+						hx-get={ templ.URL("/tutor/classes") }
+						hx-target="#content-area"
+						hx-push-url="true"
+						class="btn btn-outline border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+					>
+						Cancel
+					</button>
+					<button
+						type="submit"
+						class="btn btn-primary"
+					>
+						<span class="btn-label">
+							<i class="fas fa-save mr-2"></i> Save Draft
+						</span>
+						<span class="btn-loading">
+							<span class="loading loading-sm mr-2"></span>
+						</span>
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+	<script>
+		function toggleVariantRequirement() {
+			const classTypeSelect = document.getElementById("class-type-select");
+			const variantSelect = document.getElementById("variant-select");
+			const indicator = document.getElementById("subject-required-indicator");
+
+			if (!classTypeSelect || !variantSelect) return;
+
+			const isRecurring = classTypeSelect.value === "recurring";
+
+			if (isRecurring) {
+				variantSelect.required = true;
+				if (indicator) indicator.style.display = "inline";
+			} else {
+				variantSelect.required = false;
+				if (indicator) indicator.style.display = "none";
+			}
+		}
+
+		toggleVariantRequirement();
+		document.addEventListener("DOMContentLoaded", toggleVariantRequirement);
+
+		function addScheduleRow() {
+			const container = document.getElementById("schedules-container");
+			const rows = container.getElementsByClassName("schedule-row");
+
+			if (rows.length >= 7) {
+				alert("You can only schedule up to 7 days a week.");
+				return;
+			}
+
+			const newRow = rows[0].cloneNode(true);
+
+			newRow.querySelector('input[type="time"]').value = "";
+
+			const placeholderDiv = newRow.querySelector("div.w-8");
+			if (placeholderDiv) {
+				const deleteBtn = document.createElement("button");
+				deleteBtn.type = "button";
+				deleteBtn.onclick = function () {
+					removeScheduleRow(this);
+				};
+				deleteBtn.className =
+					"w-8 h-8 flex items-center justify-center text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors hover:cursor-pointer";
+				deleteBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+				newRow.replaceChild(deleteBtn, placeholderDiv);
+			}
+
+			container.appendChild(newRow);
+		}
+
+		function removeScheduleRow(button) {
+			const row = button.closest(".schedule-row");
+			row.remove();
+		}
+	</script>
+}
+
+templ EditClassPage(maxClassCapacity, classID, currentCapacity, currentTitle, currentDesc, currentPrice, minPrice, currency string, f *form.Form) {
+	<div class="mx-auto max-w-5xl p-4 md:p-6 space-y-4 animate-in fade-in duration-300">
+		<div class="flex items-center gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+			<a
+				href={ templ.URL(fmt.Sprintf("/tutor/classes/%s/roster", classID)) }
+				hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/roster", classID)) }
+				hx-target="#content-area"
+				hx-push-url="true"
+				class="text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2 text-sm bg-slate-100 dark:bg-slate-800/30 px-3 py-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800/60"
+			>
+				<i class="fas fa-arrow-left text-xs"></i> <span class="hidden sm:inline">Back</span>
+			</a>
+			<div>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white">Edit Class</h1>
+				<p class="text-sm text-slate-500">Modify your class details. Price changes will affect future enrollments.</p>
+			</div>
+		</div>
+		<div class="p-3">
+			if formutils.GetError(f, "generic") != "" {
+				<div class="mb-3 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm font-bold flex items-center gap-3">
+					<i class="fas fa-exclamation-circle text-lg"></i>
+					{ formutils.GetError(f, "generic") }
+				</div>
+			}
+			<form
+				hx-put={ templ.URL(fmt.Sprintf("/tutor/classes/%s/edit", classID)) }
+				hx-target="#content-area"
+				class="space-y-2.5"
+			>
+				<div>
+					<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Class Title</label>
+					<input
+						required
+						type="text"
+						name="title"
+						value={ formutils.GetDefault(f, "title", currentTitle) }
+						class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all"
+					/>
+					@formutils.ShowError(f, "title")
+				</div>
+				<div>
+					<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Description</label>
+					<textarea
+						name="description"
+						required
+						maxlength="250"
+						rows="4"
+						class="p-4 w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 transition-all resize-none"
+					>{ formutils.GetDefault(f, "description", currentDesc) }</textarea>
+					@formutils.ShowError(f, "description")
+				</div>
+				<div class="grid grid-cols-2 gap-4">
+					<div>
+						<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Price</label>
+						<div class="relative">
+							<span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold">{ currency }</span>
+							<input
+								required
+								type="number"
+								step="0.01"
+								min={ minPrice }
+								name="price"
+								value={ formutils.GetDefault(f, "price", currentPrice) }
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-15 pr-4 py-3 text-emerald-600 dark:text-emerald-400 font-mono focus:outline-none focus:border-emerald-500 transition-all"
+							/>
+						</div>
+						@formutils.ShowError(f, "price")
+					</div>
+					<div>
+						<label class="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5">Max Capacity</label>
+						<div class="relative">
+							<span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><i class="fas fa-users"></i></span>
+							<input
+								required
+								type="number"
+								name="max_capacity"
+								min="2"
+								max={ fmt.Sprint(maxClassCapacity) }
+								value={ formutils.GetDefault(f, "max_capacity", currentCapacity) }
+								class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-3 text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500 transition-all"
+							/>
+						</div>
+						@formutils.ShowError(f, "max_capacity")
+					</div>
+				</div>
+				<div class="pt-3 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3">
+					<button
+						type="button"
+						hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/roster", classID)) }
+						hx-target="#content-area"
+						hx-push-url="true"
+						class="btn btn-outline border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+					>
+						Cancel
+					</button>
+					<button
+						type="submit"
+						class="btn btn-primary"
+					>
+						<span class="btn-label">
+							<i class="fas fa-check mr-2"></i> Save Draft
+						</span>
+						<span class="btn-loading">
+							<span class="loading loading-sm mr-2"></span>
+						</span>
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+}
+
+templ TutorClassDetailsPage(c database.GetGroupClassDetailsRow, schedules []database.GetGroupClassSchedulesRow, rosterResult *ClassRosterResult) {
+	<div class="mx-auto p-4 md:p-6 space-y-4 animate-in fade-in duration-300">
+		<div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700">
+			<div class="flex items-center gap-4">
+				<a
+					href={ templ.URL("/tutor/classes") }
+					title="classes"
+					class="text-slate-500 hover:text-sky-600 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2"
+				>
+					<i class="fas fa-arrow-left text-xs"></i> Back
+				</a>
+				<div>
+					<h1 class="text-xl font-black text-slate-900 dark:text-white">{ c.Title }</h1>
+					<div class="flex items-center gap-3 mt-1">
+						<span
+							class={ "px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded", 
+							templ.KV("bg-green-100 text-green-700 dark:bg-green-900/30", c.Status == database.TutoringClassStatusActive),
+							templ.KV("bg-blue-100 text-blue-700 dark:bg-blue-900/30", c.Status == database.TutoringClassStatusDraft) }
+						>
+							{ string(c.Status) }
+						</span>
+						<span class="text-sm font-medium text-slate-500 flex items-center gap-1.5">
+							<i class="fas fa-users text-sky-400"></i> { fmt.Sprint(c.CurrentEnrollment) } / { fmt.Sprint(c.MaxCapacity) } Enrolled
+						</span>
+					</div>
+				</div>
+			</div>
+			if c.Status != database.TutoringClassStatusDraft {
+				<div class="flex gap-2">
+					if c.Status == database.TutoringClassStatusActive && !c.EndDate.Valid {
+						<button
+							hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/edit", c.ClassID.String())) }
+							hx-target="#content-area"
+							hx-push-url="true"
+							class="btn btn-outline border-slate-200 text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
+						>
+							<i class="fas fa-pen mr-2"></i> Edit
+						</button>
+						<button
+							hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/end", c.ClassID.String())) }
+							hx-target="#modal-area"
+							class="btn btn-outline border-rose-200 text-rose-500 hover:bg-rose-50 hover:border-rose-300 dark:border-rose-900/50 dark:hover:bg-rose-900/20"
+						>
+							<i class="fas fa-power-off mr-2"></i> End Class
+						</button>
+					}
+					if c.CurrentEnrollment == 0 || c.Status == database.TutoringClassStatusCompleted {
+						<button
+							hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/delete", c.ClassID.String())) }
+							hx-target="#modal-area"
+							class="btn btn-outline border-rose-200 text-rose-500 hover:bg-rose-50 hover:border-rose-300 dark:border-rose-900/50 dark:hover:bg-rose-900/20"
+						>
+							<i class="fas fa-trash-alt mr-2"></i> Delete
+						</button>
+					}
+				</div>
+			}
+			if c.Status == database.TutoringClassStatusDraft {
+				<div class="flex gap-2">
+					<button
+						hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/publish", c.ClassID.String())) }
+						hx-target="#modal-area"
+						class="btn btn-success"
+					>
+						<i class="fas fa-rocket mr-2"></i> Publish
+					</button>
+					<button
+						hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/edit", c.ClassID.String())) }
+						hx-target="#content-area"
+						hx-push-url="true"
+						class="btn btn-outline border-slate-200 text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-800"
+					>
+						<i class="fas fa-pen mr-2"></i> Edit
+					</button>
+					<button
+						hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/%s/delete-draft", c.ClassID.String())) }
+						hx-target="#modal-area"
+						class="btn btn-outline-danger"
+					>
+						<i class="fas fa-trash-alt mr-2"></i> Delete Draft
+					</button>
+				</div>
+			}
+		</div>
+		<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+			<div class="lg:col-span-1 space-y-4">
+				<div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
+					<h3 class="text-sm font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest mb-4 flex items-center gap-2">
+						<i class="fas fa-calendar-alt"></i> Weekly Schedule
+					</h3>
+					if len(schedules) == 0 {
+						<p class="text-sm text-slate-500 italic">No schedules defined.</p>
+					} else {
+						<div class="space-y-3">
+							for idx := range schedules {
+								<div class="flex items-center justify-between p-1.5 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-700">
+									<div class="flex items-center gap-3">
+										<div class="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center text-sky-600 dark:text-sky-400 shadow-sm">
+											<span class="text-xs font-black">{ stringutil.GetDayName(fmt.Sprintf("%d", schedules[idx].DayOfWeek))[:3] }</span>
+										</div>
+									</div>
+									<div class="text-right">
+										<span class="text-sm font-black text-slate-900 dark:text-white">{ schedules[idx].StartTime.Format("15:04") }</span>
+										<div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{ fmt.Sprint(schedules[idx].DurationMinutes) } mins</div>
+									</div>
+								</div>
+							}
+						</div>
+					}
+				</div>
+			</div>
+			<div class="lg:col-span-2">
+				<div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-2 shadow-sm min-h-[400px]">
+					<h3 class="text-sm font-black uppercase text-slate-400 dark:text-slate-500 tracking-widest mb-4 flex items-center gap-2">
+						<i class="fas fa-clipboard-list"></i> Student Roster
+					</h3>
+					<div id="roster-container">
+						@ClassRosterPartial(c.ClassID.String(), rosterResult)
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+}
+
+templ ClassRosterPartial(classID string, result *ClassRosterResult) {
+	if result != nil && len(result.Students) == 0 {
+		<div class="flex flex-col items-center justify-center h-48 border-2 border-dashed border-slate-100 dark:border-slate-700 rounded-2xl">
+			<i class="fas fa-users-slash text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>
+			<p class="text-sm font-semibold text-slate-500 dark:text-slate-400">No students enrolled yet.</p>
+		</div>
+	} else {
+		<div class="space-y-2" id="roster-list">
+			@ClassRosterRows(classID, result.Students, result.NextCursor)
+		</div>
+	}
+}
+
+templ ClassRosterRows(classID string, students []database.GetClassRosterPaginatedRow, nextCursor string) {
+	for idx := range students {
+		<div class="flex items-center justify-between p-2 bg-slate-50/50 dark:bg-slate-900/30 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700 transition-colors">
+			<div class="flex items-center gap-2">
+				<div class="w-6 h-6 rounded-full bg-linear-to-br from-indigo-500 to-sky-500 flex items-center justify-center text-white text-sm font-bold shadow-sm">
+					{ string(students[idx].StudentName[0]) }
+				</div>
+				<div>
+					<p class="text-xs font-bold text-slate-800 dark:text-slate-200">{ students[idx].StudentName }</p>
+					<p class="text-[10px] text-slate-400 font-medium mt-0.5">Joined: { students[idx].EnrolledAt.Format("Jan 02, 2006") }</p>
+				</div>
+			</div>
+			<div>
+				<span
+					class={
+						"px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md border",
+						templ.KV("bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800", students[idx].Status == database.TutoringEnrollmentStatusActive),
+						templ.KV("bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800", students[idx].Status == database.TutoringEnrollmentStatusSuspended),
+						templ.KV("bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-900/20 dark:border-rose-800", students[idx].Status == database.TutoringEnrollmentStatusCancelling),
+					}
+				>
+					{ string(students[idx].Status) }
+				</span>
+			</div>
+		</div>
+	}
+	if nextCursor != "" {
+		<div id="load-more-roster-row" class="pt-2 text-center">
+			@pagination.LoadMoreButton(
+				fmt.Sprintf("/tutor/classes/%s?cursor=%s", classID, nextCursor),
+				"#load-more-roster-row",
+			)
+		</div>
+	}
+}
+
+templ PublishClassConfirmation(classID uuid.UUID) {
+	@cards.ModalWrapper("publish-class-modal", "Publish Class") {
+		<div class="p-4 text-center">
+			<div class="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner border border-emerald-200 dark:border-emerald-800">
+				<i class="fas fa-rocket text-emerald-600 text-2xl"></i>
+			</div>
+			<h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Publish Class?</h3>
+			<p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+				Publishing this class will activate it and immediately generate 4 weeks of class sessions. Are you sure you are ready?
+			</p>
+			<form
+				hx-post={ templ.URL(fmt.Sprintf("/tutor/classes/%s/publish", classID.String())) }
+				hx-target="#modal-area"
+				hx-swap="innerHTML"
+				class="p-4 space-y-4"
+			>
+				@cards.ModalFormFooter("Publish Now", "Processing...")
+			</form>
+		</div>
+	}
+}
+
+templ EndClassConfirmation(classID uuid.UUID) {
+	@cards.ModalWrapper("end-class-modal", "End Class") {
+		<div class="p-4 text-center">
+			<h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">End this Class?</h3>
+			<p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+				Are you sure you want to end this class? This will stop future renewals. Current students will finish their remaining paid time.
+			</p>
+			<form
+				hx-post={ templ.URL(fmt.Sprintf("/tutor/classes/%s/end", classID.String())) }
+				hx-target="#modal-area"
+				hx-swap="innerHTML"
+				class="p-4 space-y-4"
+			>
+				@cards.ModalFormFooter("Confirm", "Processing...")
+			</form>
+		</div>
+		<div class="bg-slate-50 dark:bg-slate-900/50 px-6 py-3 border-t border-slate-100 dark:border-slate-700">
+			<p class="text-[10px] text-center text-slate-400 uppercase tracking-widest font-semibold">
+				This action cannot be undone
+			</p>
+		</div>
+	}
+}
+
+templ DeleteDraftConfirmation(classID uuid.UUID) {
+	@cards.ModalWrapper("delete-class-modal", "Delete Class") {
+		<div class="p-4 text-center">
+			<div class="w-16 h-16 bg-rose-100 dark:bg-rose-900/30 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner border border-rose-200 dark:border-rose-800">
+				<i class="fas fa-trash-alt text-rose-600 text-2xl"></i>
+			</div>
+			<h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Delete Draft Class?</h3>
+			<p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+				Are you sure you want to permanently delete this draft? Since it has never been active, no students will be affected.
+			</p>
+			<form
+				hx-delete={ templ.URL(fmt.Sprintf("/tutor/classes/%s/draft", classID.String())) }
+				hx-target="#modal-area"
+				hx-swap="innerHTML"
+				class="p-4 space-y-4"
+			>
+				@cards.ModalFormFooter("Confirm", "Processing...")
+			</form>
+		</div>
+	}
+}
+
+templ SoftDeleteClassConfirmation(classID uuid.UUID) {
+	@cards.ModalWrapper("delete-class-modal", "Delete Class") {
+		<div class="p-4 space-y-4 text-slate-600 dark:text-slate-300">
+			<div class="flex items-start gap-3 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-xl border border-amber-100 dark:border-amber-800/50">
+				<i class="fas fa-exclamation-triangle text-amber-500 mt-0.5"></i>
+				<p class="text-[13px] text-amber-800 dark:text-amber-400 leading-tight">
+					Are you sure you want to delete this class? It will be removed from your dashboard, but historical records and past sessions will be retained for your records.
+				</p>
+			</div>
+			<form hx-delete={ fmt.Sprintf("/tutor/classes/%s", classID.String()) } class="flex gap-3 justify-end mt-4">
+				<button type="button" onclick="document.getElementById('delete-class-modal').remove()" class="btn btn-outline border-slate-200 dark:border-slate-700">Cancel</button>
+				<button type="submit" class="btn bg-rose-600 hover:bg-rose-700 text-white font-bold">Yes, Delete</button>
+			</form>
+		</div>
+	}
+}

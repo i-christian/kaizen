@@ -1,0 +1,526 @@
+package student
+
+import "qlikrasen/internal/database"
+import "qlikrasen/frontend/pkg/hubshell"
+import "qlikrasen/frontend/pkg/pagination"
+import "qlikrasen/frontend/pages/assignments"
+import "fmt"
+import "github.com/Rhymond/go-money"
+import "time"
+import "qlikrasen/frontend/pkg/formutils"
+import "qlikrasen/internal/pkg/form"
+import "qlikrasen/frontend/pkg/cards"
+
+templ AssignmentsFilter(currentStatus string) {
+	<div class="flex items-center gap-2">
+		<select
+			name="status"
+			hx-get={ templ.URL("/student/requests") }
+			hx-target="#hub-content"
+			hx-push-url="true"
+			class="w-fit select select-sm bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-xs"
+		>
+			<option value="" selected?={ currentStatus == "" }>All Statuses</option>
+			<option value="open" selected?={ currentStatus == string(database.AssignmentsRequestStatusOpen) }>Open</option>
+			<option value="claimed" selected?={ currentStatus == string(database.AssignmentsRequestStatusClaimed) }>Claimed</option>
+			<option value="awaiting_payment" selected?={ currentStatus == string(database.AssignmentsRequestStatusAwaitingPayment) }>Awaiting Payment</option>
+			<option value="completed" selected?={ currentStatus == string(database.AssignmentsRequestStatusCompleted) }>Completed</option>
+			<option value="disputed" selected?={ currentStatus == string(database.AssignmentsRequestStatusDisputed) }>Disputed</option>
+			<option value="expired" selected?={ currentStatus == string(database.AssignmentsRequestStatusExpired) }>Expired</option>
+		</select>
+	</div>
+}
+
+templ AssignmentsView(requests []database.GetStudentAssignmentsRow, currentPage, totalPages int, status string) {
+	<div class="space-y-4">
+		if len(requests) == 0 {
+			@hubshell.HubEmptyState("No assignments found", "Try changing your filters or request a new gig.", "", "")
+		} else {
+			<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+				for idx := range requests {
+					@AssignmentCard(requests[idx])
+				}
+			</div>
+			if totalPages > 1 {
+				@pagination.PaginationControls(
+					totalPages,
+					currentPage,
+					fmt.Sprintf("/student/requests?status=%s", status),
+					"#content-area",
+				)
+			}
+		}
+	</div>
+}
+
+templ AssignmentCard(req database.GetStudentAssignmentsRow) {
+	<div class="relative bg-white dark:bg-slate-800 rounded-xl p-4 flex flex-col gap-4 transition-colors shadow-sm hover:bg-slate-200 dark:hover:bg-slate-950 hover:cursor-pointer group">
+		<a
+			href={ templ.URL("/student/requests/" + req.RequestID.String()) }
+			hx-get={ templ.URL("/student/requests/" + req.RequestID.String()) }
+			hx-push-url="true"
+			hx-target="#content-area"
+			class="absolute inset-0 z-2.5 rounded-xl"
+			title="Manage"
+		></a>
+		<div class="flex justify-between items-start gap-2">
+			<span class="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-slate-900 text-slate-300 border border-slate-700">
+				if len([]rune(req.SubjectName)) > 3 {
+				}
+				{ string([]rune(req.SubjectName)[:3]) }
+			</span>
+		</div>
+		<div class="flex-1">
+			<h3 class="font-bold text-md leading-tight line-clamp-2">{ req.Title }</h3>
+			<div
+				class={ "py-1 text-[10px] font-black uppercase tracking-widest " + assignments.AssignmentStatusColor(string(req.Status)) }
+			>
+				<i
+					class="fas fa-circle text-[6px] mr-1 align-middle"
+				></i>
+				<span>
+					{ string(req.Status) }
+				</span>
+			</div>
+			<div class="flex flex-col gap-1.5 mt-3 text-xs text-slate-500">
+				<span class="flex items-center gap-2">
+					<i class="fas fa-calendar-alt w-4 text-center text-slate-600"></i>
+					{ req.CreatedAt.Format("Jan 02, 2006") }
+				</span>
+				if req.TutorName.Valid {
+					<span class="flex items-center gap-2">
+						<i class="fas fa-user-graduate w-4 text-center text-sky-400"></i>
+						<span class="text-slate-300 font-medium line-clamp-1">{ req.TutorName.String }</span>
+					</span>
+				} else {
+					<span class="flex items-center gap-2 italic text-slate-600">
+						<i class="fas fa-spinner fa-spin w-4 text-center text-[10px]"></i>
+						Waiting for tutor...
+					</span>
+				}
+			</div>
+		</div>
+		<div class="pt-4 border-t border-slate-700/50 flex justify-between items-end">
+			<div class="flex gap-2 items-center justify-between w-full">
+				<a
+					href={ templ.URL("/student/requests/" + req.RequestID.String()) }
+					hx-get={ templ.URL("/student/requests/" + req.RequestID.String()) }
+					hx-push-url="true"
+					title="Manage"
+					hx-target="#content-area"
+					class="btn btn-primary relative z-5"
+				>
+					<i class="fas fa-eye mr-1 text-[10px] text-white dark:text-slate-950 transition-transform duration-300 hover:scale-125"></i> <span class="hidden sm:inline text-[8px]"></span>
+				</a>
+				if req.TutorID.Valid {
+					<a
+						href={ templ.URL(fmt.Sprintf("/chat/direct/%s", req.TutorID.UUID.String())) }
+						title="Message"
+						class="btn btn-sm btn-ghost bg-slate-100 dark:bg-slate-900 dark:hover:bg-slate-700 font-bold rounded-lg px-3 relative z-5"
+					>
+						<i class="fas fa-comment text-[10px] text-slate-950 dark:text-slate-200 transition-transform duration-300 hover:scale-125"></i><span class="text-[8px]"><span class="hidden sm:inline"></span></span>
+					</a>
+				}
+			</div>
+		</div>
+	</div>
+}
+
+type SubjectOption struct {
+	VariantID   string
+	DisplayName string // e.g., "Mathematics • Secondary School"
+}
+
+templ NewRequestPage(subjects []SubjectOption, f *form.Form) {
+	<div class="mx-auto p-4 space-y-2 animate-in fade-in duration-300">
+		<div class="flex items-center gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+			<button
+				type="button"
+				onclick="history.back()"
+				class="btn text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2 text-sm bg-slate-100 dark:bg-slate-800/30 px-3 py-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800/60"
+			>
+				<i class="fas fa-arrow-left text-xs"></i> <span class="hidden sm:inline">Back</span>
+			</button>
+			<div>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white">New Assignment</h1>
+				<p class="hidden lg:block text-sm text-slate-500">Submit your project details and a tutor will claim it.</p>
+			</div>
+			<div class="flex-1"></div>
+			<div>
+				@cards.PageGuide(
+					"How to get the best results",
+					"A well-defined request attracts the best tutors quickly. Follow these guidelines to ensure your assignment is claimed fast.",
+					[]string{
+						"Title: Be specific (e.g., 'Calculus II: Integration by Parts'). Minimum 10 characters.",
+						"Description: Provide detailed instructions and expectations. Minimum 20 characters.",
+						"Your Offer: Automatically estimated based on your details. You must offer at least the calculated minimum.",
+					},
+					"guide-new-assignment",
+				)
+			</div>
+		</div>
+		<div class="p-3 max-w-5xl mx-auto mt-2">
+			if formutils.GetError(f, "generic") != "" {
+				<div class="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm font-bold flex items-center gap-3">
+					<i class="fas fa-exclamation-circle text-lg"></i>
+					{ formutils.GetError(f, "generic") }
+				</div>
+			}
+			<form
+				id="new-request-form"
+				hx-post={ templ.URL("/student/requests") }
+				hx-target="#content-area"
+				class="space-y-4"
+			>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+					<div class="space-y-3">
+						<section>
+							<div class="flex justify-between items-end mb-2">
+								<label class="block text-xs font-black text-slate-500 uppercase tracking-widest">Assignment Title</label>
+								<span id="title-counter" class="text-[10px] font-bold text-slate-400">0/70</span>
+							</div>
+							<input
+								required
+								type="text"
+								name="title"
+								id="title-input"
+								minlength="10"
+								maxlength="70"
+								value={ formutils.GetValue(f, "title") }
+								class={ formutils.InputClass(f, "title") }
+								placeholder="Calculus Tutorial..."
+							/>
+							@formutils.ShowError(f, "title")
+						</section>
+						<section>
+							<label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Subject & Level</label>
+							<div class="relative">
+								<select
+									required
+									name="variant_id"
+									id="variant-input"
+									class={ formutils.InputClass(f, "variant_id") + " cursor-pointer" }
+								>
+									<option value="" disabled selected?={ formutils.GetValue(f, "variant_id") == "" }>Select a subject...</option>
+									for idx := range subjects {
+										<option value={ subjects[idx].VariantID } selected?={ formutils.GetValue(f, "variant_id") == subjects[idx].VariantID }>{ subjects[idx].DisplayName }</option>
+									}
+								</select>
+							</div>
+							@formutils.ShowError(f, "variant_id")
+						</section>
+						<section>
+							<div class="flex justify-between items-end mb-2">
+								<label class="block text-xs font-black text-slate-500 uppercase tracking-widest">Description</label>
+								<span id="desc-counter" class="text-[10px] font-bold text-slate-400">0/1000</span>
+							</div>
+							<textarea
+								name="description"
+								id="desc-input"
+								required
+								minlength="20"
+								maxlength="1000"
+								rows="5"
+								placeholder="Provide detailed instructions..."
+								class={ formutils.InputClass(f, "description") + " resize-none" }
+							>{ formutils.GetValue(f, "description") }</textarea>
+							@formutils.ShowError(f, "description")
+						</section>
+					</div>
+					<div class="space-y-2.5 mt-1">
+						<section>
+							<label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Deadline</label>
+							<input
+								type="date"
+								name="due_date"
+								id="due-input"
+								required
+								min={ time.Now().Format(time.DateOnly) }
+								value={ formutils.GetValue(f, "due_date") }
+								class={ formutils.InputClass(f, "due_date") }
+							/>
+							@formutils.ShowError(f, "due_date")
+						</section>
+						<section id="price-input-wrapper" class="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-800 transition-colors duration-300">
+							<label id="price-label" class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Your Offer</label>
+							<div class="relative">
+								<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+									<span class="text-slate-400 font-bold sm:text-sm">{ money.MWK }</span>
+								</div>
+								<input
+									required
+									disabled
+									type="number"
+									step="0.01"
+									id="price-input"
+									name="price"
+									placeholder="Fill details first..."
+									value={ formutils.GetValue(f, "price") }
+									class={ formutils.InputClass(f, "price") + " pl-14 disabled:shadow-none disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:cursor-not-allowed transition-all" }
+								/>
+							</div>
+							<div id="price-estimate-container" class="mt-2 min-h-6 text-[11px] font-bold text-slate-500">
+								Awaiting valid details...
+							</div>
+						</section>
+					</div>
+				</div>
+				<div class="pt-4 border-t border-slate-100 dark:border-slate-800/50 flex justify-end gap-3">
+					<button
+						type="button"
+						onclick="history.back()"
+						class="btn btn-outline border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+					>
+						Cancel
+					</button>
+					<div
+						id="submit-wrapper"
+						class="hidden opacity-0 transition-opacity duration-500"
+					>
+						@cards.SubmitButton("Submit", "Processing...")
+					</div>
+				</div>
+			</form>
+			<script>
+				(function () {
+					let estimateTimeout;
+					let lastCalculationState = "";
+
+					const form = document.getElementById("new-request-form");
+					const titleInput = document.getElementById("title-input");
+					const descInput = document.getElementById("desc-input");
+					const vIdInput = document.getElementById("variant-input");
+					const dueInput = document.getElementById("due-input");
+					const priceInput = document.getElementById("price-input");
+					const container = document.getElementById("price-estimate-container");
+					const submitWrapper = document.getElementById("submit-wrapper");
+
+					const titleCounter = document.getElementById("title-counter");
+					const descCounter = document.getElementById("desc-counter");
+
+					function sanitizeNumber(val) {
+						if (!val) return NaN;
+						return parseFloat(String(val).replace(/,/g, ""));
+					}
+
+					function evaluateFormState() {
+						const titleLen = titleInput.value.trim().length;
+						const descLen = descInput.value.trim().length;
+						const vId = vIdInput.value;
+						const due = dueInput.value;
+
+						titleCounter.innerText = `${titleLen}/70`;
+						descCounter.innerText = `${descLen}/1000`;
+
+						titleCounter.className =
+							titleLen > 0 && titleLen < 10
+								? "text-[10px] font-bold text-red-500"
+								: "text-[10px] font-bold text-slate-400";
+
+						descCounter.className =
+							descLen > 0 && descLen < 20
+								? "text-[10px] font-bold text-red-500"
+								: "text-[10px] font-bold text-slate-400";
+
+						const canEstimate = titleLen >= 10 && descLen >= 20 && vId && due;
+						const currentState = `${titleLen}|${vId}|${descLen}|${due}`;
+
+						if (canEstimate) {
+							if (currentState !== lastCalculationState) {
+								container.innerHTML =
+									'<span class="loading loading-spinner loading-xs text-sky-500 align-middle mr-1"></span> <span class="text-sky-500">Calculating minimum...</span>';
+								priceInput.disabled = true;
+								hideSubmit();
+
+								clearTimeout(estimateTimeout);
+								estimateTimeout = setTimeout(() => {
+									lastCalculationState = currentState;
+									htmx.ajax("POST", "/student/requests/estimate", {
+										source: form,
+										target: "#price-estimate-container",
+									});
+								}, 600);
+							} else {
+								validatePriceAndSubmit();
+							}
+						} else {
+							lastCalculationState = "";
+							priceInput.disabled = true;
+							priceInput.value = "";
+							priceInput.min = "0";
+							priceInput.placeholder = "Fill details first...";
+							priceInput.setCustomValidity("");
+							container.innerHTML = "Awaiting valid details...";
+							hideSubmit();
+						}
+					}
+
+					const validatePriceAndSubmit = () => {
+						if (priceInput.disabled) return;
+
+						const rawVal = sanitizeNumber(priceInput.value);
+						const rawMin = sanitizeNumber(priceInput.min);
+
+						if (isNaN(rawVal) || isNaN(rawMin)) {
+							hideSubmit();
+							return;
+						}
+
+						const valCents = Math.round(rawVal * 100);
+						const minCents = Math.round(rawMin * 100);
+
+						if (valCents >= minCents) {
+							priceInput.setCustomValidity("");
+							showSubmit();
+						} else {
+							priceInput.setCustomValidity(
+								`The minimum offer for this assignment is ${priceInput.min}`,
+							);
+							hideSubmit();
+						}
+					};
+
+					function showSubmit() {
+						submitWrapper.classList.remove("hidden");
+						setTimeout(() => submitWrapper.classList.remove("opacity-0"), 10);
+					}
+
+					function hideSubmit() {
+						submitWrapper.classList.add("opacity-0");
+						setTimeout(() => submitWrapper.classList.add("hidden"), 300);
+					}
+
+					window.triggerFormEvaluation = validatePriceAndSubmit;
+
+					form.addEventListener("input", evaluateFormState);
+
+					evaluateFormState();
+				})();
+			</script>
+		</div>
+	</div>
+}
+
+templ EditRequestPage(requestID string, subjects []SubjectOption, f *form.Form, canEditPrice bool) {
+	<div class="mx-auto max-w-5xl p-4 md:p-6 space-y-4 animate-in fade-in duration-300">
+		<div class="flex items-center gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+			<a
+				href={ templ.URL(fmt.Sprintf("/student/requests/%s", requestID)) }
+				hx-get={ templ.URL(fmt.Sprintf("/student/requests/%s", requestID)) }
+				hx-push-url="true"
+				hx-target="#content-area"
+				class="text-slate-500 hover:text-sky-600 dark:text-slate-400 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2 text-sm bg-slate-100 dark:bg-slate-800/30 px-3 py-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800/60"
+			>
+				<i class="fas fa-arrow-left text-xs"></i> <span class="hidden sm:inline">Back</span>
+			</a>
+			<div>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white">Edit Assignment</h1>
+				<p class="hidden lg:block text-sm text-slate-500">Modify the details of your request.</p>
+			</div>
+		</div>
+		<div class="p-3">
+			if formutils.GetError(f, "generic") != "" {
+				<div class="mb-4 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-sm font-bold flex items-center gap-3">
+					<i class="fas fa-exclamation-circle text-lg"></i>
+					{ formutils.GetError(f, "generic") }
+				</div>
+			}
+			<form
+				id="edit-request-form"
+				hx-put={ templ.URL(fmt.Sprintf("/student/requests/%s/edit", requestID)) }
+				hx-target="#content-area"
+				class="space-y-6"
+			>
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+					<div class="space-y-5">
+						<section>
+							<label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Assignment Title</label>
+							<input
+								required
+								type="text"
+								name="title"
+								minlength="10"
+								maxlength="70"
+								value={ formutils.GetValue(f, "title") }
+								class={ formutils.InputClass(f, "title") }
+							/>
+							@formutils.ShowError(f, "title")
+						</section>
+						<section>
+							<label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Subject & Level</label>
+							<select
+								required
+								name="variant_id"
+								class={ formutils.InputClass(f, "variant_id") + " cursor-pointer" }
+							>
+								for idx := range subjects {
+									<option value={ subjects[idx].VariantID } selected?={ formutils.GetValue(f, "variant_id") == subjects[idx].VariantID }>{ subjects[idx].DisplayName }</option>
+								}
+							</select>
+							@formutils.ShowError(f, "variant_id")
+						</section>
+						<section>
+							<label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Description</label>
+							<textarea
+								name="description"
+								required
+								minlength="20"
+								rows="5"
+								class={ formutils.InputClass(f, "description") + " resize-none" }
+							>{ formutils.GetValue(f, "description") }</textarea>
+							@formutils.ShowError(f, "description")
+						</section>
+					</div>
+					<div class="space-y-5">
+						<section>
+							<label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Deadline</label>
+							<input
+								type="date"
+								name="due_date"
+								required
+								min={ time.Now().Format(time.DateOnly) }
+								value={ formutils.GetValue(f, "due_date") }
+								class={ formutils.InputClass(f, "due_date") }
+							/>
+							@formutils.ShowError(f, "due_date")
+						</section>
+						<section class="p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-800">
+							if canEditPrice {
+								<label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">New Offer ({ money.MWK })</label>
+								<div class="relative">
+									<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+										<span class="text-slate-400 font-bold sm:text-sm">{ money.MWK }</span>
+									</div>
+									<input
+										type="number"
+										name="price"
+										value={ formutils.GetValue(f, "price") }
+										class={ formutils.InputClass(f, "price") + " pl-14" }
+									/>
+								</div>
+								@formutils.ShowError(f, "price")
+							} else {
+								<div class="h-full flex flex-col justify-center text-sm text-amber-600 dark:text-amber-500 font-medium">
+									<p><i class="fas fa-lock mb-2 text-lg"></i></p>
+									<p>Price is locked because this assignment is already claimed or in progress.</p>
+								</div>
+							}
+						</section>
+					</div>
+				</div>
+				<div class="pt-6 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3">
+					<a
+						href={ templ.URL(fmt.Sprintf("/student/requests/%s", requestID)) }
+						hx-get={ templ.URL(fmt.Sprintf("/student/requests/%s", requestID)) }
+						hx-push-url="true"
+						hx-target="#content-area"
+						class="btn btn-outline border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+					>
+						Cancel
+					</a>
+					@cards.SubmitButton("Save", "Saving")
+				</div>
+			</form>
+		</div>
+	</div>
+}

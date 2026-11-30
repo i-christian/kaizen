@@ -1,0 +1,245 @@
+package notifications
+
+import (
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/pagination"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+// NotificationPageProps holds all the data needed to render the notification page.
+type NotificationPageProps struct {
+	Notifications      []database.ListUserNotificationsRow
+	Filter             string
+	NextCursor         string
+	TotalNotifications int64
+}
+
+// NotificationRows handles iterating over the notifications and rendering the "Load More" button
+templ NotificationRows(notifs []database.ListUserNotificationsRow, nextCursor string, filter, timezone string) {
+	for idx := range notifs {
+		@SingleNotification(notifs[idx].IsRead, notifs[idx].ID, notifs[idx].Message, notifs[idx].CreatedAt, timezone, notifs[idx].Link.String)
+	}
+	if nextCursor != "" {
+		<div id="load-more-row" class="text-center py-6">
+			@pagination.LoadMoreButton(
+				string(templ.URL(fmt.Sprintf("/notifications?filter=%s&cursor=%s", filter, nextCursor))),
+				"#load-more-row",
+			)
+		</div>
+	}
+}
+
+// NotificationPage displays the main container and bulk actions
+templ NotificationPage(props NotificationPageProps, timezone string) {
+	<div
+		id="notification-page-container"
+		class="mx-auto p-4 animate-in fade-in duration-500"
+		hx-boost="true"
+		hx-get={ templ.URL(fmt.Sprintf("/notifications?filter=%s", props.Filter)) }
+		hx-trigger="refreshNotifications from:body"
+		hx-target="#content-area"
+	>
+		<header class="flex justify-between items-center mb-6">
+			<h2 class="text-xl font-bold text-gray-800 dark:text-slate-100">
+				My Notifications 
+				<span class="text-lg text-gray-500 dark:text-slate-400">({ strconv.FormatInt(props.TotalNotifications, 10) })</span>
+			</h2>
+			<div class="flex items-center space-x-2 rounded-md bg-gray-100 dark:bg-slate-800 p-1 shadow-sm">
+				for _, filter := range []string{"all", "unread", "read"} {
+					<a
+						href={ templ.URL(fmt.Sprintf("/notifications?filter=%s", filter)) }
+						class={
+							"px-4 py-1.5 text-sm font-medium rounded-md transition-colors",
+							templ.KV("bg-white dark:bg-slate-700 text-gray-900 dark:text-slate-100 shadow", props.Filter == filter),
+							templ.KV("text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-200", props.Filter != filter),
+						}
+						hx-get={ templ.URL(fmt.Sprintf("/notifications?filter=%s", filter)) }
+						hx-target="#notification-page-container"
+						hx-swap="outerHTML"
+						hx-push-url="true"
+					>
+						<span class="capitalize">{ filter }</span>
+					</a>
+				}
+			</div>
+		</header>
+		if props.TotalNotifications == 0 {
+			<div class="bg-sky-50 dark:bg-sky-900/30 border-l-4 border-sky-500 text-sky-800 dark:text-sky-200 p-4 rounded-md shadow-sm" role="alert">
+				<p class="font-bold flex items-center gap-2">
+					<i class="fas fa-info-circle"></i> All caught up!
+				</p>
+				<p class="mt-1">There are no notifications matching the "{ props.Filter }" filter.</p>
+			</div>
+		} else {
+			<form id="bulk-actions-form">
+				<div class="flex justify-between items-center mb-4 bg-gray-50 dark:bg-slate-800 p-3 rounded-md border border-gray-200 dark:border-slate-700 shadow-sm">
+					<div class="flex items-center">
+						<input
+							type="checkbox"
+							id="select-all"
+							class="h-4 w-4 rounded border-gray-300 dark:border-slate-600 text-sky-600 focus:ring-sky-500 cursor-pointer"
+							onclick="toggleAllCheckboxes(this)"
+						/>
+						<label for="select-all" class="ml-3 text-sm font-medium text-gray-700 dark:text-slate-300 cursor-pointer">Select All</label>
+					</div>
+					<div class="flex items-center space-x-2">
+						<button
+							type="button"
+							class="flex items-center px-3 py-1.5 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 focus:outline-none cursor-pointer transition-colors shadow-sm"
+							hx-post={ templ.URL("/notifications/bulk-mark-read") }
+							hx-include="[name='notification_ids']"
+							title="Mark as read"
+							hx-target="#notification-page-container"
+							hx-swap="outerHTML"
+						>
+							<i class="fas fa-check mr-1.5"></i> <span class="hidden md:inline">Mark as Read</span>
+						</button>
+						<button
+							type="button"
+							class="flex items-center px-3 py-1.5 text-sm text-gray-700 bg-white border border-gray-300 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600 rounded-md hover:bg-gray-50 dark:hover:bg-slate-600 focus:outline-none cursor-pointer transition-colors shadow-sm"
+							hx-post={ templ.URL("/notifications/bulk-mark-unread") }
+							hx-include="[name='notification_ids']"
+							title="Mark as Unread"
+							hx-target="#notification-page-container"
+							hx-swap="outerHTML"
+						>
+							<i class="fas fa-envelope mr-1.5"></i> <span class="hidden md:inline">Mark Unread</span>
+						</button>
+						<button
+							type="button"
+							class="flex items-center px-3 py-1.5 text-sm text-white bg-red-500 rounded-md hover:bg-red-600 focus:outline-none cursor-pointer transition-colors shadow-sm"
+							hx-put={ templ.URL("/notifications/bulk-delete") }
+							hx-include="[name='notification_ids']"
+							title="Delete Selected"
+							hx-target="#notification-page-container"
+							hx-swap="outerHTML"
+						>
+							<i class="fas fa-trash-alt mr-1.5"></i> <span class="hidden md:inline">Delete</span>
+						</button>
+					</div>
+				</div>
+				<div id="notification-list" class="space-y-3">
+					@NotificationRows(props.Notifications, props.NextCursor, props.Filter, timezone)
+				</div>
+			</form>
+		}
+	</div>
+	<script>
+		function toggleAllCheckboxes(source) {
+			const checkboxes = document.querySelectorAll(
+				'#notification-list input[type="checkbox"]',
+			);
+			for (let i = 0; i < checkboxes.length; i++) {
+				checkboxes[i].checked = source.checked;
+			}
+		}
+	</script>
+}
+
+// SingleNotification is kept identical to your structure, just formatted lightly for DRY alignment
+templ SingleNotification(notifIsRead bool, notifID uuid.UUID, notifMsg string, notifCreatedAt time.Time, timezone, notifLink string) {
+	<div
+		id={ fmt.Sprintf("notification-%s", notifID.String()) }
+		class={
+			"p-3 rounded-lg shadow-sm flex items-start justify-between transition-colors border group",
+			templ.KV("bg-white border-transparent dark:bg-slate-800 dark:border-slate-700", !notifIsRead),
+			templ.KV("bg-gray-50 border-gray-100 dark:bg-slate-900/50 dark:border-slate-800", notifIsRead),
+		}
+	>
+		<div class="flex items-start flex-1">
+			<input
+				type="checkbox"
+				name="notification_ids"
+				value={ templ.URL(fmt.Sprintf("%s", notifID.String())) }
+				class="h-4 w-4 mt-1 rounded border-gray-300 text-sky-600 focus:ring-sky-500 dark:border-slate-600 dark:bg-slate-700 cursor-pointer"
+			/>
+			<div class="ml-4 flex-1">
+				<p
+					class={ "font-medium text-gray-800 dark:text-slate-100 line-clamp-1", templ.KV("text-sky-800", !notifIsRead) }
+					id={ fmt.Sprintf("notification-text-%s", notifID.String()) }
+				>
+					{ notifMsg }
+				</p>
+				<div class="flex items-center text-xs text-gray-500 dark:text-slate-400 mt-1.5 space-x-4">
+					<span class="flex items-center gap-1"><i class="fas fa-clock"></i> { timeutil.FormatToUserTimezone(notifCreatedAt, timezone, "Jan 02, 2006 at 3:04 PM") }</span>
+					<button
+						class="btn text-sky-600 hover:text-sky-700 hover:underline font-medium transition-colors"
+						hx-get={ templ.URL(fmt.Sprintf("/notifications/%s/view", notifID.String())) }
+						hx-target={ fmt.Sprintf("#notification-%s", notifID.String()) }
+						hx-swap="outerHTML"
+					>
+						View More
+					</button>
+					if notifLink != "" {
+						<a
+							href={ templ.URL(notifLink) }
+							hx-get={ templ.URL(notifLink) }
+							hx-target="#content-area"
+							hx-push-url="true"
+							title="Open Link"
+							class="text-green-600 hover:text-green-700 hover:underline font-medium transition-colors"
+						>
+							<i class="fas fa-external-link-alt mr-1"></i>
+						</a>
+					}
+				</div>
+			</div>
+		</div>
+	</div>
+}
+
+templ ExpandedNotification(notifIsRead bool, notifID uuid.UUID, notifMsg string, notifCreateadAt time.Time, timezone, notifLink string) {
+	<div
+		id={ fmt.Sprintf("notification-%s", notifID.String()) }
+		class={
+			"p-3 rounded-lg shadow-sm flex items-start justify-between transition-colors border",
+			templ.KV("bg-white border-transparent dark:bg-slate-800 dark:border-slate-700", !notifIsRead),
+			templ.KV("bg-gray-50 border-gray-100 dark:bg-slate-900 dark:border-slate-800", notifIsRead),
+		}
+	>
+		<div class="flex items-start flex-1">
+			<input
+				type="checkbox"
+				name="notification_ids"
+				value={ templ.URL(fmt.Sprintf("%s", notifID.String())) }
+				class="h-4 w-4 mt-1 rounded border-gray-300 text-sky-600 focus:ring-sky-500 dark:border-slate-600 dark:bg-slate-700"
+			/>
+			<div class="ml-4 flex-1">
+				<p
+					class={ "font-medium, ", templ.KV("text-sky-800 whitespace-pre-wrap mb-3", !notifIsRead) }
+					id={ fmt.Sprintf("notification-text-%s", notifID.String()) }
+				>
+					{ notifMsg }
+				</p>
+				<div class="flex items-center text-xs text-gray-500 dark:text-slate-400 mt-1 space-x-4">
+					<span><i class="fas fa-clock mr-1"></i> { timeutil.FormatToUserTimezone(notifCreateadAt, timezone, "Jan 02, 2006 at 3:04 PM") }</span>
+					<button
+						class="btn text-sky-600 hover:underline text-xs"
+						hx-get={ templ.URL(fmt.Sprintf("/notifications/%s", notifID.String())) }
+						hx-target={ fmt.Sprintf("#notification-%s", notifID.String()) }
+						hx-swap="outerHTML"
+					>
+						View Less
+					</button>
+					if notifLink != "" {
+						<a
+							title="Open Link"
+							href={ templ.URL(notifLink) }
+							hx-get={ templ.URL(notifLink) }
+							hx-target="#content-area"
+							hx-push-url="true"
+							class="text-green-600 hover:text-green-700 hover:underline font-medium transition-colors"
+						>
+							<i class="fas fa-external-link-alt mr-1"></i>
+						</a>
+					}
+				</div>
+			</div>
+		</div>
+	</div>
+}

@@ -1,0 +1,48 @@
+package auth
+
+import "qlikrasen/internal/database"
+import "fmt"
+
+templ RegisterSelection() {
+	<div class="max-w-md mx-auto w-full px-4">
+		<div class="text-center mb-8">
+			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Create an Account</h1>
+			<p class="text-slate-600 dark:text-slate-400 mt-2">Choose how you want to get started</p>
+		</div>
+		<div class="grid gap-4">
+			<a
+				href={ templ.URL(fmt.Sprintf("/register?type=%s", string(database.IdentityUserRoleStudent))) }
+				class="group flex items-center p-4 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-sky-500 dark:hover:border-sky-500 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+			>
+				<div class="h-12 w-12 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg flex items-center justify-center mr-4 text-xl group-hover:text-sky-600 dark:group-hover:text-sky-500 transition-colors">
+					<i class="fa-solid fa-graduation-cap"></i>
+				</div>
+				<div>
+					<h3 class="text-lg font-bold text-slate-900 dark:text-white">I am a Student</h3>
+					<p class="text-slate-500 dark:text-slate-400 text-sm">Get help or learn a new skill.</p>
+				</div>
+			</a>
+			<a
+				href={ templ.URL(fmt.Sprintf("/register?type=%s", string(database.IdentityUserRoleTutor))) }
+				class="group flex items-center p-4 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-sky-500 dark:hover:border-sky-500 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+			>
+				<div class="h-12 w-12 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-lg flex items-center justify-center mr-4 text-xl group-hover:text-sky-600 dark:group-hover:text-sky-500 transition-colors">
+					<i class="fa-solid fa-chalkboard-user"></i>
+				</div>
+				<div>
+					<h3 class="text-lg font-bold text-slate-900 dark:text-white">I am a Tutor</h3>
+					<p class="text-slate-500 dark:text-slate-400 text-sm">Share knowledge and earn.</p>
+				</div>
+			</a>
+		</div>
+		<div class="text-center mt-8">
+			<p class="text-sm text-slate-500 dark:text-slate-400">
+				Already have an account? 
+				<a
+					href={ templ.URL("/login") }
+					class="ml-1 font-bold text-sky-600 hover:text-sky-500 hover:underline transition-colors"
+				>Sign in</a>
+			</p>
+		</div>
+	</div>
+}

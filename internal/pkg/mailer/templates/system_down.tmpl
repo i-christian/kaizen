@@ -1,0 +1,40 @@
+{{define "subject"}}CRITICAL: {{.AppName}} System Down/Degraded{{end}}
+
+{{define "plainBody"}}
+URGENT: System Status Alert
+
+The health monitor has detected a failure at {{.Time}}.
+
+Failing Services:
+{{range $service, $status := .Services}}
+- {{$service}}: {{$status}}
+{{end}}
+
+Please check the server logs immediately.
+{{end}}
+
+{{define "htmlBody"}}
+<!doctype html>
+<html>
+<head><meta name="viewport" content="width=device-width" /><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /></head>
+<body style="background-color: #f6f9fc; font-family: sans-serif; font-size: 14px; margin: 0; padding: 0;">
+    <div style="max-width: 580px; margin: 0 auto; padding: 20px;">
+        <table role="presentation" style="background: #ffffff; border-radius: 8px; width: 100%; border-top: 4px solid #ef4444;">
+            <tr>
+                <td style="padding: 20px;">
+                    <h2 style="color: #ef4444; margin-top: 0;">CRITICAL: System Degraded</h2>
+                    <p>The health monitor detected a failure at <strong>{{.Time}}</strong>.</p>
+                    <h3 style="margin-top: 20px;">Service Status:</h3>
+                    <ul>
+                        {{range $service, $status := .Services}}
+                            <li><strong>{{$service}}</strong>: {{$status}}</li>
+                        {{end}}
+                    </ul>
+                    <p style="margin-top: 20px; font-weight: bold;">Action Required: Please check the infrastructure and logs immediately.</p>
+                </td>
+            </tr>
+        </table>
+    </div>
+</body>
+</html>
+{{end}}

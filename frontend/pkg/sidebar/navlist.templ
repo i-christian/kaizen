@@ -1,0 +1,74 @@
+package sidebar
+
+import (
+	"qlikrasen/internal/database"
+)
+
+templ navItem(href, icon, text string, showAlert bool) {
+	<li>
+		<a
+			href={ templ.URL(href) }
+			if href != "/" && href != "/marketplace" {
+				hx-get={ templ.URL(href) }
+				hx-target="#content-area"
+				hx-push-url="true"
+			}
+			class="nav-link group relative flex items-center rounded-md p-2 text-slate-600 transition-all duration-200 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100 hover:cursor-pointer min-w-0"
+			title={ text }
+		>
+			<div class="relative flex shrink-0 items-center justify-center w-8">
+				<i class={ icon + " nav-icon text-lg text-slate-400 transition-colors duration-200 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-300" }></i>
+				if showAlert {
+					<span class="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+						<span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75"></span>
+						<span class="relative inline-flex h-2 w-2 rounded-full bg-sky-600 ring-1 ring-white dark:ring-slate-900"></span>
+					</span>
+				}
+			</div>
+			<span class="nav-text ml-2 truncate whitespace-nowrap text-sm font-medium">{ text }</span>
+		</a>
+	</li>
+}
+
+templ NavList(userRole string) {
+	<nav class="flex-1 overflow-y-auto scrollbar-hide">
+		<ul class="space-y-0.5 p-2">
+			@navItem("/", "fas fa-home", "Home", false)
+			@navItem("/marketplace", "fas fa-store", "Explore Store", false)
+			<li class="my-3 border-t border-slate-200 dark:border-slate-800/80"></li>
+			@navItem(getDashboardPath(userRole), "fas fa-th-large", "Dashboard", false)
+			switch userRole {
+				case string(database.IdentityUserRoleAdmin):
+					@navItem("/admin/users", "fas fa-user-shield", "Accounts", false)
+					@navItem("/admin/system", "fas fa-cogs", "System Hub", false)
+					@navItem("/admin/audit-logs", "fas fa-history", "System Logs", false)
+				case string(database.IdentityUserRoleSupport):
+					@navItem("/support/ops", "fas fa-life-ring", "Support Hub", false)
+				case string(database.IdentityUserRoleTutor):
+					@navItem("/tutor/center", "fas fa-chalkboard-teacher", "Tutor Center", false)
+				case string(database.IdentityUserRoleStudent):
+					@navItem("/student/learning", "fas fa-graduation-cap", "My Learning", false)
+			}
+			<li class="my-3 border-t border-slate-200 dark:border-slate-800/80"></li>
+			if userRole != string(database.IdentityUserRoleAdmin) {
+				@navItem("/wallet", "fas fa-wallet", "Wallet", false)
+			}
+			@navItem("/users/profile", "fas fa-user-cog", "Settings", false)
+		</ul>
+	</nav>
+}
+
+func getDashboardPath(role string) string {
+	switch role {
+	case string(database.IdentityUserRoleAdmin):
+		return "/dashboard/admin"
+	case string(database.IdentityUserRoleSupport):
+		return "/dashboard/support"
+	case string(database.IdentityUserRoleStudent):
+		return "/dashboard/student"
+	case string(database.IdentityUserRoleTutor):
+		return "/dashboard/tutor"
+	default:
+		return "/"
+	}
+}

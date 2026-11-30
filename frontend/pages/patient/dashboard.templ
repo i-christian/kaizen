@@ -1,0 +1,225 @@
+package student
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/internal/pkg/stringutil"
+	"github.com/Rhymond/go-money"
+	"qlikrasen/frontend/pages/tutoring"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+type StudentDashStats struct {
+	Timezone                string
+	ActiveBookings          int64
+	PendingPayments         int64
+	TotalAmountDue          float64
+	ActiveAssignments       int64
+	PurchasedMaterials      int64
+	NumberOfEnrolledClasses int64
+	AvailableBalance        float64
+	UpcomingBookings        []database.ListStudentUnifiedScheduleRow
+}
+
+templ StudentDashboard(stats StudentDashStats) {
+	<div class="p-3 md:p-4 space-y-6 animate-in fade-in duration-500">
+		<header class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+			<div>
+				<h1 class="text-xl font-black tracking-tight text-slate-900 dark:text-white">Welcome back!</h1>
+				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Here’s what’s happening with your learning today.</p>
+			</div>
+			if stats.TotalAmountDue > 0 {
+				<a
+					href={ templ.URL("/wallet") }
+					hx-get={ templ.URL("/wallet") }
+					hx-target="#content-area"
+					hx-push-url="true"
+					class="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-lg flex items-center gap-2 hover:bg-rose-100 transition-colors"
+				>
+					<i class="fas fa-exclamation-circle text-rose-500 text-xs"></i>
+					<span class="text-xs font-bold text-rose-700 dark:text-rose-400">Payment Due: { stringutil.FormatMoney(fmt.Sprintf("%.2f", stats.TotalAmountDue), money.MWK) }</span>
+				</a>
+			}
+		</header>
+		<div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+			<div class="col-span-2 md:col-span-3 rounded-xl p-4 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm relative overflow-hidden flex flex-col justify-between">
+				<i class="fas fa-wallet absolute -right-3 -bottom-3 text-6xl opacity-15"></i>
+				<div class="relative z-5 flex justify-between items-start">
+					<div>
+						<p class="text-[9px] font-black uppercase tracking-wider text-emerald-100 mb-0.5">Wallet Balance</p>
+						<h3 class="text-2xl md:text-3xl font-black tracking-tight">{ stringutil.FormatMoney(fmt.Sprintf("%.2f", stats.AvailableBalance), money.MWK) }</h3>
+					</div>
+					<a
+						href={ templ.URL("/wallet") }
+						hx-get={ templ.URL("/wallet") }
+						hx-push-url="true"
+						title="Wallet"
+						hx-target="#content-area"
+						class="bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold py-1.5 px-3 rounded-lg backdrop-blur-sm transition-colors cursor-pointer"
+					>
+						Open Wallet
+					</a>
+				</div>
+			</div>
+			@StatCard("Active Sessions", fmt.Sprintf("%d", stats.ActiveBookings), "fas fa-calendar-check", "text-sky-600 bg-sky-50 dark:bg-sky-950/50", "/student/schedule")
+			@StatCard("Active Gigs", fmt.Sprintf("%d", stats.ActiveAssignments), "fas fa-tasks", "text-amber-600 bg-amber-50 dark:bg-amber-950/50", "/student/requests")
+			@StatCard("My Library", fmt.Sprintf("%d", stats.PurchasedMaterials), "fas fa-book-open", "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50", "/student/library")
+			@StatCard("My Classes", fmt.Sprintf("%d", stats.PurchasedMaterials), "fas fa-users", "text-emerald-600 bg-indigo-50 dark:bg-indigo-950/50", "/student/classes")
+			@StatCard("Pending Invoices", fmt.Sprintf("%d", stats.PendingPayments), "fas fa-file-invoice", "text-slate-600 bg-slate-100 dark:bg-slate-800/80", "/wallet")
+		</div>
+		<section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+			<div class="lg:col-span-2 space-y-3 m-2">
+				<h2 class="text-sm font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">Your Schedule</h2>
+				if len(stats.UpcomingBookings) > 0 {
+					if len(stats.UpcomingBookings) > 0 {
+						<div class="bg-gradient-to-br from-sky-600 to-indigo-700 rounded-xl p-2 text-white flex flex-col justify-between shadow-sm relative overflow-hidden">
+							<i class="fas fa-chalkboard-teacher absolute -right-4 -bottom-4 text-2xl opacity-10"></i>
+							<div class="relative flex justify-between items-start gap-4 mb-3">
+								<div>
+									<span class="inline-block text-[10px] font-bold uppercase tracking-wider text-sky-200 bg-white/10 px-2 py-0.5 rounded mb-2">Up Next</span>
+									<p class="text-md md:text-xl font-black leading-tight">{ stats.UpcomingBookings[0].SubjectName.String }</p>
+									<p class="text-xs text-sky-100 font-medium mt-0.5">with { stats.UpcomingBookings[0].TutorName }</p>
+								</div>
+								<div class="bg-white/20 backdrop-blur-md px-3 py-1.5 rounded-lg text-center shrink-0">
+									<p class="text-[10px] uppercase font-bold text-sky-100">{ timeutil.FormatToUserTimezone( stats.UpcomingBookings[0].ScheduledAt, stats.Timezone , "Jan 02") }</p>
+									<p class="text-base font-black">{ timeutil.FormatToUserTimezone( stats.UpcomingBookings[0].ScheduledAt, stats.Timezone , "15:04") }</p>
+								</div>
+							</div>
+							<div class="relative flex gap-2">
+								if stats.UpcomingBookings[0].Status == database.TutoringBookingStatusConfirmed && tutoring.IsJoinWindowActive(stats.UpcomingBookings[0].ScheduledAt, stats.UpcomingBookings[0].DurationMinutes) {
+									<a
+										if stats.UpcomingBookings[0].EventType == "group_class" {
+											href={ templ.URL(fmt.Sprintf("/student/classes/sessions/%s/join", stats.UpcomingBookings[0].EventID)) }
+										} else {
+											href={ templ.URL(fmt.Sprintf("/student/sessions/%s/join", stats.UpcomingBookings[0].EventID)) }
+										}
+										class="flex-1 bg-white text-indigo-600 hover:bg-slate-50 text-xs font-bold py-2 px-3 rounded-lg transition-colors text-center animate-pulse flex items-center justify-center shadow-sm"
+									>
+										<i class="fas fa-video mr-1.5"></i> Join Session
+									</a>
+								} else {
+									<a
+										href={ templ.URL("/student/schedule") }
+										hx-get={ templ.URL("/student/schedule") }
+										hx-target="#content-area"
+										hx-push-url="true"
+										title="View schedule"
+										class="flex-1 bg-white/20 hover:bg-white/30 text-white text-xs font-bold py-2 px-3 rounded-lg backdrop-blur-sm transition-colors text-center"
+									>
+										View
+									</a>
+								}
+								<a
+									if stats.UpcomingBookings[0].EventType == "group_class" {
+										href={ templ.URL(fmt.Sprintf("/student/classes/sessions/%s/workspace", stats.UpcomingBookings[0].EventID)) }
+										hx-get={ templ.URL(fmt.Sprintf("/student/classes/sessions/%s/workspace", stats.UpcomingBookings[0].EventID)) }
+									} else {
+										href={ templ.URL(fmt.Sprintf("/student/bookings/%s/workspace", stats.UpcomingBookings[0].EventID)) }
+										hx-get={ templ.URL(fmt.Sprintf("/student/bookings/%s/workspace", stats.UpcomingBookings[0].EventID)) }
+									}
+									hx-target="#content-area"
+									hx-push-url="true"
+									title="Workspace"
+									class="bg-white/20 hover:bg-white/30 text-white text-xs font-bold py-2 px-3.5 rounded-lg backdrop-blur-sm transition-colors flex items-center justify-center"
+								>
+									<i class="fas fa-folder-open"></i>
+								</a>
+							</div>
+						</div>
+					}
+					if len(stats.UpcomingBookings) > 1 {
+						<div class="space-y-2">
+							<p class="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">Later this week</p>
+							for _, session := range stats.UpcomingBookings[1:] {
+								<div class="bg-white dark:bg-slate-800/80 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between hover:border-sky-300 transition-all">
+									<div class="flex items-center gap-3">
+										<div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-500 font-black text-xs">
+											{ session.TutorName[0:1] }
+										</div>
+										<div>
+											<p class="text-xs font-black text-slate-900 dark:text-white">{ session.SubjectName.String }</p>
+											<p class="text-[11px] font-medium text-slate-500">with { session.TutorName }</p>
+										</div>
+									</div>
+									<div class="text-right">
+										<p class="text-xs font-black text-slate-900 dark:text-white">{ timeutil.FormatToUserTimezone( session.ScheduledAt, stats.Timezone, "15:04") }</p>
+										<p class="text-[9px] uppercase font-bold text-slate-400">{ timeutil.FormatToUserTimezone( session.ScheduledAt, stats.Timezone, "Mon, Jan 02") }</p>
+									</div>
+								</div>
+							}
+						</div>
+					}
+				} else {
+					<div class="bg-slate-50 dark:bg-slate-800/40 rounded-xl p-5 flex flex-col items-center justify-center text-center border border-dashed border-slate-200 dark:border-slate-700 shadow-sm">
+						<div class="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-3">
+							<i class="fas fa-calendar-plus text-lg text-slate-400"></i>
+						</div>
+						<h3 class="font-black text-slate-900 dark:text-white text-sm">No upcoming sessions</h3>
+						<p class="text-xs text-slate-500 font-medium max-w-[220px] mt-1 mb-4">Find a tutor and book your first session to start learning!</p>
+						<a
+							href={ templ.URL("/marketplace/tutors") }
+							class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 px-4 rounded-lg transition-colors"
+						>
+							Find a Tutor
+						</a>
+					</div>
+				}
+			</div>
+			<div class="space-y-3">
+				<h2 class="text-sm font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">Quick Actions</h2>
+				<div class="grid grid-cols-1 gap-2">
+					@ActionCard("Find Tutors", "Book 1-on-1 sessions", "fas fa-search", "sky", "/marketplace/tutors", false)
+					@ActionCard("Get Assignment Help", "Post a gig for tutors", "fas fa-tasks", "amber", "/student/requests", true)
+					@ActionCard("Buy Materials", "Notes, past papers & ebooks", "fas fa-store", "emerald", "/marketplace/products", false)
+				</div>
+			</div>
+		</section>
+	</div>
+}
+
+templ StatCard(label, value, icon, colorClass, url string) {
+	<a
+		href={ templ.URL(url) }
+		hx-get={ templ.URL(url) }
+		hx-target="#content-area"
+		hx-push-url="true"
+		class="bg-white dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700/60 flex items-center gap-3 shadow-sm hover:scale-[1.01] hover:shadow transition-all group"
+	>
+		<div class={ "p-2.5 rounded-lg shrink-0 group-hover:scale-105 transition-transform", colorClass }>
+			<i class={ icon, "text-base w-4 text-center" }></i>
+		</div>
+		<div class="min-w-0">
+			<p class="text-[9px] font-black text-slate-400 uppercase tracking-wider truncate">{ label }</p>
+			<h3 class="text-base font-black text-slate-900 dark:text-white leading-tight mt-0.5">{ value }</h3>
+		</div>
+	</a>
+}
+
+templ ActionCard(title, subtitle, icon, theme, url string, isHtmx bool) {
+	if isHtmx {
+		<a
+			href={ templ.URL(url) }
+			hx-get={ templ.URL(url) }
+			hx-target="#content-area"
+			hx-push-url="true"
+			class={ "flex items-center p-3 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/60 hover:bg-" + theme + "-50/50 dark:hover:bg-" + theme + "-950/20 hover:border-" + theme + "-300 transition-all group" }
+		>
+			@actionCardInner(title, subtitle, icon, theme)
+		</a>
+	} else {
+		<a href={ templ.URL(url) } class={ "flex items-center p-3 bg-white dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/60 hover:bg-" + theme + "-50/50 dark:hover:bg-" + theme + "-950/20 hover:border-" + theme + "-300 transition-all group" }>
+			@actionCardInner(title, subtitle, icon, theme)
+		</a>
+	}
+}
+
+templ actionCardInner(title, subtitle, icon, theme string) {
+	<div class={ "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mr-3 bg-" + theme + "-50 text-" + theme + "-600 dark:bg-" + theme + "-950/50 transition-transform group-hover:scale-105" }>
+		<i class={ icon, "text-sm" }></i>
+	</div>
+	<div class="min-w-0 flex-1">
+		<span class="block text-xs font-black text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">{ title }</span>
+		<span class="block text-[11px] font-medium text-slate-500 truncate mt-0.5">{ subtitle }</span>
+	</div>
+	<i class="fas fa-chevron-right ml-2 text-slate-300 group-hover:text-indigo-500 transition-colors text-xs shrink-0"></i>
+}

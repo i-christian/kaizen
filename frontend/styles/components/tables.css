@@ -1,0 +1,61 @@
+@layer components {
+  .admin-table {
+    @apply min-w-full text-sm
+           divide-y divide-slate-200
+           dark:divide-slate-700;
+  }
+
+  .admin-table thead {
+    @apply bg-slate-50 dark:bg-slate-900;
+  }
+
+  .admin-table th {
+    @apply px-4 py-3 text-left
+           text-xs font-semibold uppercase
+           tracking-wide
+           text-slate-600 dark:text-slate-400;
+  }
+
+  .admin-table td {
+    @apply px-4 py-3
+           text-slate-700 dark:text-slate-200;
+  }
+
+  .admin-row {
+    @apply transition-colors
+           hover:bg-slate-50
+           dark:hover:bg-slate-800;
+  }
+
+  .table {
+    @apply w-full text-left border-collapse;
+  }
+
+  .table th {
+    @apply px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500;
+  }
+
+  .table td {
+    @apply px-4 py-2 text-sm border-t border-slate-100 dark:border-slate-800;
+  }
+
+  .table-compact td {
+    @apply py-2;
+  }
+
+  .table-actions {
+    @apply flex justify-end gap-1;
+  }
+
+  .table-actions .btn {
+    @apply px-2;
+  }
+
+  .group .table-actions {
+    @apply opacity-0;
+  }
+
+  .group:hover .table-actions {
+    @apply opacity-100;
+  }
+}

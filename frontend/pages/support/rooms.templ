@@ -1,0 +1,239 @@
+package support
+
+import (
+	"fmt"
+	"qlikrasen/frontend/pkg/hubshell"
+	"time"
+)
+
+// ActiveRoomDTO keeps LiveKit protocol dependencies out of our view layer
+type ActiveRoomDTO struct {
+	RoomID          string
+	RoomType        string
+	ReferenceID     string
+	NumParticipants uint32
+	MaxParticipants uint32
+	Uptime          time.Duration
+}
+
+// ParticipantDTO holds participant data passed from LiveKit
+type ParticipantDTO struct {
+	Identity string
+	Name     string
+	JoinedAt time.Time
+}
+
+// RoomDetailViewData holds the aggregate data needed for the detail screen
+type RoomDetailViewData struct {
+	Room         ActiveRoomDTO
+	CreatedAt    time.Time
+	Participants []ParticipantDTO
+}
+
+templ ActiveRoomsTable(rooms []ActiveRoomDTO) {
+	<div class="space-y-2 h-full flex flex-col">
+		<div class="flex justify-between items-center px-1">
+			<span class="text-[10px] font-black uppercase tracking-widest text-slate-400">
+				{ fmt.Sprintf("%d", len(rooms)) } Active Sessions
+			</span>
+		</div>
+		if len(rooms) == 0 {
+			@hubshell.HubEmptyState("No Active Rooms", "There are currently no live video sessions taking place.", "", "fas fa-video-slash")
+		} else {
+			<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
+				<table class="min-w-full divide-y dark:divide-slate-700">
+					<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10">
+						<tr>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Room Details</th>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Duration</th>
+							<th class="px-2 py-1 text-center text-[11px] font-black uppercase tracking-wider text-slate-500">Participants</th>
+							<th class="px-2 py-1 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Actions</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-slate-900">
+						for _, room := range rooms {
+							<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group">
+								<td class="px-2 py-2">
+									<div class="flex items-center gap-2">
+										<div class="font-bold text-sm text-slate-900 dark:text-white capitalize">
+											{ room.RoomType }
+										</div>
+										<span class="text-[8px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">
+											<i class="fas fa-circle text-[6px] mr-1 animate-pulse"></i> Live
+										</span>
+									</div>
+									<div class="text-[11px] text-slate-500 font-mono mt-0.5">ID: { room.ReferenceID }</div>
+								</td>
+								<td class="px-2 py-2 text-sm text-slate-700 dark:text-slate-300">
+									{ fmt.Sprintf("%d mins", int(room.Uptime.Minutes())) }
+								</td>
+								<td class="px-2 py-2 text-center">
+									<span class="inline-flex items-center justify-center bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300 min-w-6 h-6 px-2 rounded-full text-xs font-bold">
+										{ fmt.Sprint(room.NumParticipants) } / { fmt.Sprint(room.MaxParticipants) }
+									</span>
+								</td>
+								<td class="px-2 py-2 text-right whitespace-nowrap">
+									<a
+										href={ templ.URL(fmt.Sprintf("/support/rooms/%s", room.RoomID)) }
+										hx-get={ templ.URL(fmt.Sprintf("/support/rooms/%s", room.RoomID)) }
+										hx-target="#content-area"
+										hx-push-url="true"
+										title="Monitor"
+										class="btn btn-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-sky-500 hover:text-sky-600 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold shadow-sm transition-all"
+									>
+										<i class="fas fa-desktop ml-1 text-[10px]"></i>
+									</a>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}
+
+templ RoomDetail(data RoomDetailViewData) {
+	<div
+		class="mx-auto space-y-4 p-4 animate-fade-in"
+		id="room-detail-view"
+	>
+		<header class="flex items-center justify-between">
+			<div class="flex items-center gap-4">
+				<a
+					href={ templ.URL("/support/rooms") }
+					hx-get={ templ.URL("/support/rooms") }
+					hx-target="#content-area"
+					hx-push-url="true"
+					class="text-slate-400 hover:text-sky-400 transition-colors font-semibold flex items-center gap-2 text-sm bg-slate-800/30 px-3 py-1.5 rounded-xl hover:bg-slate-800/60"
+				>
+					<i class="fas fa-arrow-left text-xs"></i> <span class="hidden sm:inline">Back</span>
+				</a>
+				<h2 class="hidden sm:block text-slate-900 dark:text-white font-black tracking-tight text-lg">
+					<span class="hidden md:inline">Room</span> <span class="text-slate-400 dark:text-slate-500 font-medium">Details</span>
+				</h2>
+			</div>
+			<span class="badge font-bold uppercase text-[10px] tracking-wider py-1.5 px-2 bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-none">
+				<i class="fas fa-circle text-[8px] mr-1 animate-pulse"></i> Live
+			</span>
+		</header>
+		<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+			<div class="lg:col-span-2 space-y-3">
+				<div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
+					<h3 class="text-sm font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide mb-4">Room Context</h3>
+					<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+						<div>
+							<span class="block text-[10px] font-bold text-slate-400 uppercase">Room Type</span>
+							<span class="text-sm font-semibold text-slate-900 dark:text-white capitalize">{ data.Room.RoomType }</span>
+						</div>
+						<div class="sm:col-span-1">
+							<span class="block text-[10px] font-bold text-slate-400 uppercase">Reference ID</span>
+							<span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 break-all">{ data.Room.ReferenceID }</span>
+						</div>
+						<div>
+							<span class="block text-[10px] font-bold text-slate-400 uppercase">Start Time</span>
+							<span class="text-sm font-semibold text-slate-900 dark:text-white">{ data.CreatedAt.Format("15:04 MST") }</span>
+						</div>
+						<div>
+							<span class="block text-[10px] font-bold text-slate-400 uppercase">Duration</span>
+							<span class="text-sm font-semibold text-slate-900 dark:text-white">{ fmt.Sprintf("%d mins", int(data.Room.Uptime.Minutes())) }</span>
+						</div>
+					</div>
+				</div>
+				<div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
+					<h3 class="text-sm font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide mb-4">
+						Active Participants ({ fmt.Sprint(data.Room.NumParticipants) }/{ fmt.Sprint(data.Room.MaxParticipants) })
+					</h3>
+					if len(data.Participants) == 0 {
+						<div class="text-center p-4">
+							<span class="text-sm font-medium text-slate-500 italic">No participants are currently connected.</span>
+						</div>
+					} else {
+						<div class="space-y-2">
+							for _, p := range data.Participants {
+								<div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-700/50">
+									<div class="flex items-center gap-3">
+										<div class="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-500 dark:text-slate-400 font-bold text-xs uppercase">
+											if len(p.Name) > 0 {
+												{ p.Name[:1] }
+											} else {
+												?
+											}
+										</div>
+										<div>
+											<span class="block text-sm font-bold text-slate-900 dark:text-white">
+												if p.Name != "" {
+													{ p.Name }
+												} else {
+													Unknown User
+												}
+											</span>
+											<span class="block text-[10px] font-mono text-slate-400">{ p.Identity }</span>
+										</div>
+									</div>
+									<div class="text-right">
+										<span class="block text-[10px] font-bold text-slate-400 uppercase">Joined</span>
+										<span class="block text-xs font-semibold text-slate-500">{ p.JoinedAt.Format("15:04:05") }</span>
+									</div>
+								</div>
+							}
+						</div>
+					}
+				</div>
+			</div>
+			<div class="lg:col-span-1">
+				<form
+					hx-post={ templ.URL(fmt.Sprintf("/support/rooms/%s/terminate", data.Room.RoomID)) }
+					hx-target="#content-area"
+					class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm sticky top-6"
+				>
+					<h3 class="text-sm font-black text-rose-600 dark:text-rose-400 uppercase tracking-wide mb-4">Admin Actions</h3>
+					<div class="mb-4 p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-lg text-[11px] font-medium text-amber-800 dark:text-amber-300">
+						<i class="fas fa-exclamation-triangle mr-1"></i>
+						Do not forcibly close rooms unless a TOS violation is confirmed.
+					</div>
+					<div class="space-y-4">
+						<div>
+							<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Termination Reason</label>
+							<select
+								name="reason"
+								class="select select-bordered w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold focus:border-rose-500 focus:ring-rose-500"
+								required
+							>
+								<option value="" disabled selected>Select Reason...</option>
+								<option value="tos_violation">TOS Violation</option>
+								<option value="abuse">Harassment / Abuse</option>
+								<option value="spam">Spam / Scam</option>
+								<option value="technical">Technical Emergency</option>
+							</select>
+						</div>
+						<div>
+							<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Support Notes</label>
+							<textarea
+								name="notes"
+								minlength="5"
+								maxlength="100"
+								class="textarea textarea-bordered w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold p-3 focus:border-rose-500 focus:ring-rose-500 min-h-[80px]"
+								placeholder="Explain why the room is being closed..."
+								required
+							></textarea>
+						</div>
+						<button
+							type="submit"
+							class="btn bg-rose-500 hover:bg-rose-600 text-white border-none w-full py-3"
+							hx-disabled-elt="this"
+							title="Forcibly close room"
+						>
+							<span class="btn-label">
+								<i class="fas fa-ban mr-1 text-xs"></i> Close Room
+							</span>
+							<span class="btn-loading">
+								<span class="loading loading-sm mr-2"></span>
+							</span>
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+}

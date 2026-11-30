@@ -1,0 +1,175 @@
+package permissions
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/cards"
+	"qlikrasen/internal/pkg/form"
+	"qlikrasen/frontend/pkg/formutils"
+	"qlikrasen/frontend/pkg/pagination"
+)
+
+templ StaffSearch(searchTerm string) {
+	<form
+		hx-get={ templ.URL("/admin/permissions") }
+		hx-target="#hub-content"
+		hx-trigger="change, input changed delay:500ms"
+		hx-push-url="true"
+		class="flex gap-2 w-full sm:w-auto"
+	>
+		<div>
+			@cards.SearchCard("/admin/permissions", "#hub-content", searchTerm, "Search staff...")
+		</div>
+	</form>
+}
+
+templ PermissionBadge(hasPermission bool, label string) {
+	if hasPermission {
+		<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-tighter bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 mr-1 mb-1">
+			<i class="fas fa-check mr-1"></i> { label }
+		</span>
+	} else {
+		<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-tighter bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400 mr-1 mb-1 opacity-50">
+			<i class="fas fa-times mr-1"></i> { label }
+		</span>
+	}
+}
+
+templ StaffRow(staff database.ListStaffProfilesRow, oobSwap string) {
+	<tr
+		id={ fmt.Sprintf("staff-row-%s", staff.UserID) }
+		class="text-sm hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+		if oobSwap != "" {
+			if oobSwap == "true" {
+				hx-swap-oob="true"
+			} else {
+				hx-swap-oob={ oobSwap }
+			}
+		}
+	>
+		<td class="px-3 py-2">
+			<div class="font-bold text-slate-900 dark:text-white leading-tight">{ staff.FirstName } { staff.LastName }</div>
+			<div class="text-[10px] text-slate-500 capitalize">{ string(staff.Role) }</div>
+		</td>
+		<td class="px-3 py-2 text-slate-600 dark:text-slate-300">
+			if staff.Department.Valid && staff.Department.String != "" {
+				{ staff.Department.String }
+			} else {
+				<span class="italic text-slate-400">Unassigned</span>
+			}
+		</td>
+		<td class="px-3 py-2 whitespace-normal">
+			<div class="flex flex-wrap">
+				@PermissionBadge(staff.CanVerifyTutors, "Verify")
+				@PermissionBadge(staff.CanSettleDisputes, "Disputes")
+				@PermissionBadge(staff.CanRefundPayments, "Refunds")
+			</div>
+		</td>
+		<td class="px-3 py-2 text-right whitespace-nowrap">
+			<button
+				title="Edit Permissions"
+				class="btn btn-outline btn-sm hover:cursor-pointer"
+				hx-get={ templ.URL(fmt.Sprintf("/admin/permissions/%s/edit", staff.UserID)) }
+				hx-target="#modal-area"
+			>
+				<i class="fas fa-sliders-h mr-1 text-xs"></i> Edit
+			</button>
+		</td>
+	</tr>
+}
+
+templ StaffRows(staffList []database.ListStaffProfilesRow, nextCursor, search string) {
+	for idx := range staffList {
+		@StaffRow(staffList[idx], "")
+	}
+	if nextCursor != "" {
+		<tr id="load-more-staff">
+			<td colspan="4" class="text-center py-1">
+				@pagination.LoadMoreButton(
+					string(templ.URL(fmt.Sprintf("/admin/permissions?cursor=%s&search=%s", nextCursor, search))),
+					"#load-more-staff",
+				)
+			</td>
+		</tr>
+	}
+}
+
+templ StaffTable(staffList []database.ListStaffProfilesRow, nextCursor, searchTerm string, totalStaff int64) {
+	<div class="space-y-2 animate-in fade-in zoom-in-95 duration-200" id="staff-table-container">
+		<div class="flex justify-between items-center px-1">
+			<span class="text-[8px] font-black uppercase tracking-widest text-slate-400">
+				{ fmt.Sprintf("%d", totalStaff) } Staff Members Found
+			</span>
+		</div>
+		<div class="overflow-y-auto overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm max-h-[calc(100dvh-320px)] custom-scrollbar">
+			<table class="min-w-full divide-y dark:divide-slate-700">
+				<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10">
+					<tr>
+						<th class="px-3 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Staff Member</th>
+						<th class="px-3 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Department</th>
+						<th class="px-3 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Permissions</th>
+						<th class="px-3 py-2 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Actions</th>
+					</tr>
+				</thead>
+				<tbody id="staff-tbody" class="divide-y dark:divide-slate-700 bg-white dark:bg-slate-900">
+					if len(staffList) == 0 {
+						<tr id="empty-staff-row" class="only:table-row">
+							<td colspan="4" class="text-center py-10 text-slate-400 italic text-sm">No staff members found matching your criteria.</td>
+						</tr>
+					} else {
+						@StaffRows(staffList, nextCursor, searchTerm)
+					}
+				</tbody>
+			</table>
+		</div>
+	</div>
+}
+
+templ EditPermissionsModal(profile database.GetStaffProfileWithUserRow, f *form.Form) {
+	@cards.ModalWrapper("permissions-modal", "Edit Staff Permissions") {
+		<form
+			hx-put={ templ.URL(fmt.Sprintf("/admin/permissions/%s", profile.UserID)) }
+			hx-target="#modal-area"
+			class="p-5 space-y-5"
+		>
+			if f != nil && formutils.GetError(f, "generic") != "" {
+				<div class="mb-4">
+					@formutils.ShowError(f, "generic")
+				</div>
+			}
+			<div class="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700 mb-2">
+				<h3 class="font-bold text-slate-800 dark:text-white">{ profile.FirstName } { profile.LastName }</h3>
+				<p class="text-xs text-slate-500 capitalize">Role: { string(profile.Role) }</p>
+			</div>
+			<div>
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Department</label>
+				<input type="text" name="department" value={ profile.Department.String } class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500" placeholder="e.g. Finance, Customer Support"/>
+			</div>
+			<fieldset class="space-y-3">
+				<legend class="text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Access Rights</legend>
+				<label class="flex items-center p-3 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors">
+					<input type="checkbox" name="can_verify_tutors" class="checkbox checkbox-primary mr-3" checked?={ profile.CanVerifyTutors }/>
+					<div>
+						<p class="font-bold text-sm text-slate-800 dark:text-slate-200">Verify Tutors</p>
+						<p class="text-xs text-slate-500">Allow staff to review and approve tutor applications.</p>
+					</div>
+				</label>
+				<label class="flex items-center p-3 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors">
+					<input type="checkbox" name="can_settle_disputes" class="checkbox checkbox-primary mr-3" checked?={ profile.CanSettleDisputes }/>
+					<div>
+						<p class="font-bold text-sm text-slate-800 dark:text-slate-200">Settle Disputes</p>
+						<p class="text-xs text-slate-500">Allow staff to intervene in and resolve user disputes.</p>
+					</div>
+				</label>
+				<label class="flex items-center p-3 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors">
+					<input type="checkbox" name="can_refund_payments" class="checkbox checkbox-primary mr-3" checked?={ profile.CanRefundPayments }/>
+					<div>
+						<p class="font-bold text-sm text-slate-800 dark:text-slate-200">Process Refunds</p>
+						<p class="text-xs text-slate-500">Allow staff to initiate monetary refunds to students.</p>
+					</div>
+				</label>
+			</fieldset>
+			@cards.ModalFormFooter("Save Permissions", "Saving...")
+		</form>
+	}
+}

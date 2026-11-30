@@ -1,0 +1,309 @@
+package tutor
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/internal/pkg/stringutil"
+	"github.com/Rhymond/go-money"
+	"qlikrasen/frontend/pages/tutoring"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+type TutorDashStats struct {
+	Timezone             string
+	Status               database.TutoringTutorProfileStatus
+	ActiveBookings       int64
+	PendingRequests      int64
+	ActiveProducts       int64
+	TotalProductSales    int64
+	TotalMonthlyEarnings float64
+	AvailableBalance     float64
+	PendingBalance       float64
+	Rating               float64
+	HasAvailability      bool
+	ActiveClassesCount   int64
+	UpcomingSessions     []database.ListTutorUnifiedScheduleRow
+}
+
+templ TutorDashboard(stats TutorDashStats) {
+	<div class="p-3 md:p-4 space-y-4 animate-in fade-in duration-700 max-w-7xl mx-auto">
+		<header class="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 mb-2">
+			<div>
+				<h1 class="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white">Dashboard</h1>
+				<p class="text-sm text-slate-500 dark:text-slate-400 font-medium">Manage your students, earnings, and schedule.</p>
+			</div>
+			if stats.Status == database.TutoringTutorProfileStatusPending {
+				<div class="px-3 py-1.5 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700/50 rounded-lg flex items-center gap-2 shadow-sm">
+					<i class="fas fa-clock text-amber-500 animate-pulse text-sm"></i>
+					<span class="text-xs font-bold text-amber-700 dark:text-amber-400">Under Review</span>
+				</div>
+			}
+		</header>
+		<div class="space-y-3">
+			if stats.ActiveClassesCount > 0 {
+				<div
+					class="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 p-3 rounded-xl flex items-center justify-between shadow-sm hover:border-orange-300 transition-colors cursor-pointer group"
+					hx-get={ templ.URL("/tutor/classes") }
+					hx-push-url="true"
+					hx-target="#content-area"
+				>
+					<div class="flex items-center gap-3">
+						<div class="relative">
+							<i class="fas fa-users text-orange-500 text-lg"></i>
+							<span class="absolute -top-1 -right-1 flex h-2 w-2">
+								<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+								<span class="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
+							</span>
+						</div>
+						<div>
+							<h4 class="text-sm font-bold text-orange-900 dark:text-orange-100">My Classes</h4>
+							<p class="text-xs text-orange-700 dark:text-orange-300">You have { fmt.Sprintf("%d", stats.ActiveClassesCount) } active class(es) with enrolled students.</p>
+						</div>
+					</div>
+					<i class="fas fa-chevron-right text-orange-400 group-hover:translate-x-1 transition-transform"></i>
+				</div>
+			}
+			if !stats.HasAvailability && stats.Status == database.TutoringTutorProfileStatusVerified {
+				<div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-3 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+					<div class="flex items-center gap-3">
+						<i class="fas fa-calendar-plus text-blue-500 text-lg"></i>
+						<div>
+							<h4 class="text-sm font-bold text-blue-900 dark:text-blue-100">Empty Schedule</h4>
+							<p class="text-xs text-blue-700 dark:text-blue-300">Set your availability to start accepting 1-on-1 bookings.</p>
+						</div>
+					</div>
+					<a
+						href={ templ.URL("/tutor/availability") }
+						hx-get={ templ.URL("/tutor/availability") }
+						hx-target="#content-area"
+						hx-push-url="true"
+						class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-1.5 px-4 rounded-lg shadow-sm transition-colors text-center shrink-0"
+					>
+						Add Availability
+					</a>
+				</div>
+			}
+		</div>
+		<div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+			<div class="col-span-2 rounded-xl p-4 bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm relative overflow-hidden flex flex-col justify-between">
+				<i class="fas fa-wallet absolute -right-4 -bottom-4 text-6xl opacity-20"></i>
+				<div class="relative z-5 flex justify-between items-start">
+					<div>
+						<p class="text-[10px] font-black uppercase tracking-widest text-emerald-100 mb-0.5">Available Balance</p>
+						<h3 class="text-lg font-black tracking-tight">{ stringutil.FormatMoney(fmt.Sprintf("%.2f", stats.AvailableBalance), money.MWK) }</h3>
+					</div>
+					if stats.AvailableBalance > 0 && stats.Status == database.TutoringTutorProfileStatusVerified {
+						<a
+							href={ templ.URL("/wallet") }
+							hx-get={ templ.URL("/wallet") }
+							hx-push-url="true"
+							hx-target="#content-area"
+							class="bg-white/20 hover:bg-white/30 text-white text-xs font-bold py-1 px-3 rounded backdrop-blur-sm transition-colors cursor-pointer"
+						>
+							Wallet
+						</a>
+					}
+				</div>
+				<div class="relative z-5 mt-3 flex gap-4 text-xs font-medium text-emerald-50">
+					<div>
+						<span class="opacity-75">30-Day:</span> <span class="font-bold">{ stringutil.FormatMoney(fmt.Sprintf("%.2f", stats.TotalMonthlyEarnings), money.MWK) }</span>
+					</div>
+					if stats.PendingBalance > 0 {
+						<div>
+							<span class="opacity-75">Pending:</span> <span class="font-bold text-amber-200">{ stringutil.FormatMoney(fmt.Sprintf("%.2f", stats.PendingBalance), money.MWK) }</span>
+						</div>
+					}
+				</div>
+			</div>
+			@StatCard("Active Bookings", fmt.Sprintf("%d", stats.ActiveBookings), "fas fa-user-graduate", "text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30", "")
+			if stats.HasAvailability {
+				@StatCard("Availability", "Active", "fas fa-calendar-check", "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30", "/tutor/availability")
+			} else {
+				@StatCard("Rating", fmt.Sprintf("%.1f", stats.Rating), "fas fa-star", "text-amber-500 bg-amber-50 dark:bg-amber-900/30", "")
+			}
+		</div>
+		<div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm">
+			<button
+				onclick="toggleSecondaryStats(this)"
+				class="w-full p-2.5 bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2 transition-colors border-b border-slate-200 dark:border-slate-700"
+			>
+				<span>Show Stats</span>
+				<i class="fas fa-chevron-down transition-transform duration-300"></i>
+			</button>
+			<div id="secondary-stats" class="hidden p-3 grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-50/50 dark:bg-slate-900/20">
+				if stats.HasAvailability {
+					@StatCard("Rating", fmt.Sprintf("%.1f", stats.Rating), "fas fa-star", "text-amber-500 bg-amber-50 dark:bg-amber-900/30", "")
+				}
+				@StatCard("Pending Gigs", fmt.Sprintf("%d", stats.PendingRequests), "fas fa-tasks", "text-rose-600 bg-rose-50 dark:bg-rose-900/30", "/tutor/gigs")
+				@StatCard("Active Products", fmt.Sprintf("%d", stats.ActiveProducts), "fas fa-box-open", "text-sky-600 bg-sky-50 dark:bg-sky-900/30", "/tutor/catalog")
+				@StatCard("Total Sales", fmt.Sprintf("%d", stats.TotalProductSales), "fas fa-shopping-cart", "text-fuchsia-600 bg-fuchsia-50 dark:bg-fuchsia-900/30", "")
+			</div>
+		</div>
+		<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+			<div class="lg:col-span-2 space-y-3">
+				<div class="flex items-center justify-between">
+					<h2 class="text-base font-black text-slate-900 dark:text-white">Upcoming Sessions</h2>
+					<a href={ templ.URL("/tutor/sessions") } hx-get={ templ.URL("/tutor/sessions") } hx-target="#content-area" hx-push-url="true" class="text-[11px] uppercase font-bold tracking-wide text-sky-600 hover:text-sky-700 bg-sky-50 dark:bg-sky-900/30 px-3 py-1.5 rounded transition-colors">
+						View All <i class="fas fa-arrow-right ml-1"></i>
+					</a>
+				</div>
+				if len(stats.UpcomingSessions) > 0 {
+					<div class="bg-gradient-to-br from-indigo-600 to-violet-700 rounded-xl p-3 text-white flex flex-col justify-between shadow-sm relative overflow-hidden">
+						<i class="fas fa-video absolute -right-4 -bottom-4 text-4xl opacity-10"></i>
+						<div class="relative flex justify-between items-start gap-4 mb-3">
+							<div>
+								<span class="inline-block text-[10px] font-bold uppercase tracking-wider text-indigo-200 bg-white/10 px-2 py-0.5 rounded mb-2">Up Next</span>
+								<p class="text-lg md:text-xl font-black leading-tight">{ stats.UpcomingSessions[0].SubjectName.String }</p>
+								<p class="text-xs text-indigo-100 font-medium mt-0.5">with { stats.UpcomingSessions[0].ParticipantName }</p>
+							</div>
+							<div class="bg-white/20 backdrop-blur-md px-3 py-1.5 rounded-lg text-center shrink-0">
+								<p class="text-[10px] uppercase font-bold text-indigo-100">{ timeutil.FormatToUserTimezone( stats.UpcomingSessions[0].ScheduledAt, stats.Timezone, "Jan 02") }</p>
+								<p class="text-base font-black">{ timeutil.FormatToUserTimezone( stats.UpcomingSessions[0].ScheduledAt, stats.Timezone, "15:04") }</p>
+							</div>
+						</div>
+						<div class="relative flex gap-2">
+							if stats.UpcomingSessions[0].Status == database.TutoringBookingStatusConfirmed && tutoring.IsJoinWindowActive(stats.UpcomingSessions[0].ScheduledAt, stats.UpcomingSessions[0].DurationMinutes) {
+								<a
+									if stats.UpcomingSessions[0].EventType == "group_class" {
+										href={ templ.URL(fmt.Sprintf("/tutor/classes/sessions/%s/join", stats.UpcomingSessions[0].EventID)) }
+									} else {
+										href={ templ.URL(fmt.Sprintf("/tutor/sessions/%s/join", stats.UpcomingSessions[0].EventID)) }
+									}
+									class="flex-1 bg-white text-indigo-600 hover:bg-slate-50 text-xs font-bold py-2 px-3 rounded-lg transition-colors text-center animate-pulse flex items-center justify-center shadow-sm"
+								>
+									<i class="fas fa-video mr-1.5"></i> Join Session
+								</a>
+							} else {
+								<a
+									href={ templ.URL("/tutor/sessions") }
+									hx-get={ templ.URL("/tutor/sessions") }
+									hx-target="#content-area"
+									hx-push-url="true"
+									title="View schedule"
+									class="flex-1 bg-white/20 hover:bg-white/30 text-white text-xs font-bold py-2 px-3 rounded-lg backdrop-blur-sm transition-colors text-center"
+								>
+									View
+								</a>
+							}
+							<a
+								if stats.UpcomingSessions[0].EventType == "group_class" {
+									href={ templ.URL(fmt.Sprintf("/tutor/classes/sessions/%s/workspace", stats.UpcomingSessions[0].EventID)) }
+									hx-get={ templ.URL(fmt.Sprintf("/tutor/classes/sessions/%s/workspace", stats.UpcomingSessions[0].EventID)) }
+								} else {
+									href={ templ.URL(fmt.Sprintf("/tutor/bookings/%s/workspace", stats.UpcomingSessions[0].EventID)) }
+									hx-get={ templ.URL(fmt.Sprintf("/tutor/bookings/%s/workspace", stats.UpcomingSessions[0].EventID)) }
+								}
+								hx-target="#content-area"
+								hx-push-url="true"
+								title="Workspace"
+								class="bg-white/20 hover:bg-white/30 text-white text-xs font-bold py-2 px-3.5 rounded-lg backdrop-blur-sm transition-colors flex items-center justify-center"
+							>
+								<i class="fas fa-folder-open"></i>
+							</a>
+						</div>
+					</div>
+					if len(stats.UpcomingSessions) > 1 {
+						<div class="space-y-2 mt-3">
+							<p class="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1">Later this week</p>
+							for _, session := range stats.UpcomingSessions[1:] {
+								<div class="bg-white dark:bg-slate-800/80 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between hover:border-indigo-300 transition-all">
+									<div class="flex items-center gap-3">
+										<div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-500 font-black text-xs">
+											{ session.ParticipantName[0:1] }
+										</div>
+										<div>
+											<p class="text-xs font-black text-slate-900 dark:text-white leading-tight">{ session.ParticipantName }</p>
+											<p class="text-[11px] font-medium text-slate-500 mt-0.5">{ session.SubjectName.String }</p>
+										</div>
+									</div>
+									<div class="text-right">
+										<p class="text-xs font-black text-slate-900 dark:text-white">{ session.ScheduledAt.Format("15:04") }</p>
+										<p class="text-[9px] uppercase font-bold text-slate-400 tracking-wider mt-0.5">{ timeutil.FormatToUserTimezone( session.ScheduledAt, stats.Timezone, "Mon, Jan 02") }</p>
+									</div>
+								</div>
+							}
+						</div>
+					}
+				} else {
+					<div class="bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-600 rounded-xl p-6 flex flex-col items-center justify-center text-center">
+						<div class="w-10 h-10 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-2 shadow-sm">
+							<i class="fas fa-mug-hot text-lg text-slate-400"></i>
+						</div>
+						<p class="text-slate-900 dark:text-white text-sm font-black">No sessions scheduled</p>
+						<p class="text-[11px] text-slate-500 mt-1 max-w-[200px] mx-auto">Update your availability to get booked.</p>
+					</div>
+				}
+			</div>
+			<div class="space-y-3">
+				<h2 class="text-base font-black text-slate-900 dark:text-white">My Toolbox</h2>
+				if stats.Status == database.TutoringTutorProfileStatusPending {
+					<div class="p-5 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 text-center shadow-sm">
+						<i class="fas fa-lock text-slate-300 text-2xl mb-2"></i>
+						<p class="text-sm font-bold text-slate-700 dark:text-slate-300">Toolbox Locked</p>
+						<p class="text-xs text-slate-500 mt-1">Unlocks upon admin approval.</p>
+					</div>
+				} else {
+					<div class="grid grid-cols-1 gap-2">
+						@ToolboxCard("Upload Material", "Sell Ebooks and notes.", "fas fa-file-upload", "sky", "/tutor/catalog")
+						@ToolboxCard("Open Assignments", "Claim student requests.", "fas fa-tasks", "amber", "/tutor/gigs")
+					</div>
+				}
+			</div>
+		</div>
+		<script>
+			if (typeof toggleSecondaryStats === "undefined") {
+				function toggleSecondaryStats(btn) {
+					const container = document.getElementById("secondary-stats");
+					const icon = btn.querySelector("i");
+					const span = btn.querySelector("span");
+
+					if (container.classList.contains("hidden")) {
+						container.classList.remove("hidden");
+						icon.style.transform = "rotate(180deg)";
+						span.textContent = "Hide Stats";
+					} else {
+						container.classList.add("hidden");
+						icon.style.transform = "rotate(0deg)";
+						span.textContent = "Show Stats";
+					}
+				}
+			}
+		</script>
+	</div>
+}
+
+templ StatCard(label, value, icon, colorClass, linkURL string) {
+	if linkURL != "" {
+		<div hx-get={ templ.URL(linkURL) } hx-push-url="true" hx-target="#content-area" class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-3 shadow-sm cursor-pointer hover:border-slate-300 transition-colors">
+			<div class={ "p-3 rounded-lg shrink-0", colorClass }>
+				<i class={ icon, "text-lg w-5 text-center" }></i>
+			</div>
+			<div class="min-w-0">
+				<p class="text-[9px] font-black text-slate-400 uppercase tracking-widest truncate">{ label }</p>
+				<h3 class="text-base font-black text-slate-900 dark:text-white leading-tight mt-0.5">{ value }</h3>
+			</div>
+		</div>
+	} else {
+		<div class="bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center gap-3 shadow-sm">
+			<div class={ "p-3 rounded-lg shrink-0", colorClass }>
+				<i class={ icon, "text-lg w-5 text-center" }></i>
+			</div>
+			<div class="min-w-0">
+				<p class="text-[9px] font-black text-slate-400 uppercase tracking-widest truncate">{ label }</p>
+				<h3 class="text-base font-black text-slate-900 dark:text-white leading-tight mt-0.5">{ value }</h3>
+			</div>
+		</div>
+	}
+}
+
+templ ToolboxCard(title, desc, icon, colorTheme, url string) {
+	<a href={ templ.URL(url) } hx-get={ templ.URL(url) } hx-target="#content-area" hx-push-url="true" class={ "p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow transition-all group hover:border-" + colorTheme + "-300 dark:hover:border-" + colorTheme + "-600 flex items-center gap-3" }>
+		<div class={ "w-9 h-9 rounded-lg flex shrink-0 items-center justify-center transition-transform group-hover:scale-105 bg-" + colorTheme + "-50 text-" + colorTheme + "-600 dark:bg-" + colorTheme + "-900/30" }>
+			<i class={ icon, "text-base" }></i>
+		</div>
+		<div>
+			<p class="font-bold text-sm text-slate-900 dark:text-white leading-tight mb-0.5">{ title }</p>
+			<p class="text-[11px] text-slate-500 font-medium leading-tight">{ desc }</p>
+		</div>
+	</a>
+}

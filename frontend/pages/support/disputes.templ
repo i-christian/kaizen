@@ -1,0 +1,332 @@
+package support
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/hubshell"
+	"qlikrasen/frontend/pkg/formutils"
+	"qlikrasen/internal/pkg/form"
+	"qlikrasen/frontend/pkg/cards"
+	"qlikrasen/internal/pkg/stringutil"
+	"github.com/Rhymond/go-money"
+)
+
+type DisputeFilter struct {
+	Status     database.SupportDisputeStatus
+	TargetType database.SupportDisputeTargetType
+}
+
+templ DisputeSearch(filter DisputeFilter) {
+	<form
+		hx-get={ templ.URL("/support/disputes") }
+		hx-target="#hub-content"
+		hx-trigger="change"
+		hx-push-url="true"
+		class="flex gap-2 w-full sm:w-auto"
+	>
+		<select
+			name="status"
+			class="w-fit select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs"
+		>
+			<option value="">All Statuses</option>
+			<option value="open" selected?={ filter.Status == database.SupportDisputeStatusOpen }>Open</option>
+			<option value="under_review" selected?={ filter.Status == database.SupportDisputeStatusUnderReview }>Under Review</option>
+			<option value="resolved_partial" selected?={ filter.Status == database.SupportDisputeStatusResolvedPartial }>Resolved (Partial)</option>
+			<option value="resolved_refund" selected?={ filter.Status == database.SupportDisputeStatusResolvedRefund }>Resolved (Refunded)</option>
+			<option value="resolved_dismissed" selected?={ filter.Status == database.SupportDisputeStatusResolvedDismissed }>Resolved (Dismissed)</option>
+		</select>
+		<select
+			name="target_type"
+			class="w-fit select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs"
+		>
+			<option value="">All Types</option>
+			<option value="booking" selected?={ filter.TargetType == "booking" }>Bookings</option>
+			<option value="assignment" selected?={ filter.TargetType == "assignment" }>Assignments</option>
+			<option value="marketplace" selected?={ filter.TargetType == "marketplace" }>Marketplace</option>
+		</select>
+	</form>
+}
+
+templ DisputesTable(disputes []database.ListDisputesRow, nextCursor string) {
+	<div class="space-y-4 flex flex-col">
+		if len(disputes) == 0 {
+			@hubshell.HubEmptyState("No disputes found", "There are no disputes matching your current filters.", "", "")
+		} else {
+			<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm grow">
+				<table class="min-w-full divide-y dark:divide-slate-700">
+					<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10">
+						<tr>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Initiator</th>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Target</th>
+							<th class="px-2 py-1 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Reason</th>
+							<th class="px-2 py-1 text-center text-[11px] font-black uppercase tracking-wider text-slate-500">Status</th>
+							<th class="px-2 py-1 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Date</th>
+						</tr>
+					</thead>
+					<tbody id="disputes-tbody" class="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-slate-900">
+						@DisputesRows(disputes, nextCursor)
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}
+
+templ DisputesRows(disputes []database.ListDisputesRow, nextCursor string) {
+	for i, d := range disputes {
+		<tr
+			class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group cursor-pointer"
+			hx-get={ fmt.Sprintf("/support/disputes/%s", d.DisputeID) }
+			hx-target="#content-area"
+			hx-push-url="true"
+			if i == len(disputes)-1 && nextCursor != "" {
+				hx-trigger="revealed"
+				hx-get={ fmt.Sprintf("/support/disputes?cursor=%s", nextCursor) }
+				hx-swap="afterend"
+			}
+		>
+			<td class="px-2 py-1">
+				<div class="font-bold text-xs text-slate-900 dark:text-white">{ d.InitiatorFirstName } { d.InitiatorLastName }</div>
+			</td>
+			<td class="px-2 py-1">
+				<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+					{ stringutil.HumaniseWord(string(d.TargetType )) }
+				</span>
+			</td>
+			<td class="px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 capitalize">
+				{ stringutil.HumaniseWord( string(d.Reason)) }
+			</td>
+			<td class="px-2 py-1 text-center">
+				if d.Status == database.SupportDisputeStatusOpen || d.Status == database.SupportDisputeStatusUnderReview {
+					<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+						{ stringutil.HumaniseWord(string(d.Status)) }
+					</span>
+				} else {
+					<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+						{ stringutil.HumaniseWord(string(d.Status)) }
+					</span>
+				}
+			</td>
+			<td class="px-2 py-1 text-right text-xs font-bold text-slate-500">
+				{ d.CreatedAt.Format("Jan 02, 2006") }
+			</td>
+		</tr>
+	}
+}
+
+templ DisputeDetail(d database.GetDisputeDetailRow, f *form.Form) {
+	<div
+		class="mx-auto space-y-4 p-4 animate-fade-in"
+		id="dispute-detail-view"
+	>
+		<header class="flex items-center justify-between">
+			<div class="flex items-center gap-4">
+				<a
+					href={ templ.URL("/support/disputes") }
+					hx-get={ templ.URL("/support/disputes") }
+					hx-target="#content-area"
+					hx-push-url="true"
+					class="text-slate-400 hover:text-sky-400 transition-colors font-semibold flex items-center gap-2 text-sm bg-slate-800/30 px-3 py-1.5 rounded-xl hover:bg-slate-800/60"
+				>
+					<i class="fas fa-arrow-left text-xs"></i> <span class="hidden sm:inline">Back</span>
+				</a>
+				<h2 class="hidden sm:block text-slate-900 dark:text-white font-black tracking-tight text-lg">
+					<span class="hidden md:inline">Dispute</span> <span class="text-slate-400 dark:text-slate-500 font-medium">Details</span>
+				</h2>
+			</div>
+			if d.Status == database.SupportDisputeStatusOpen || d.Status == database.SupportDisputeStatusUnderReview {
+				<span
+					class="badge badge-warning font-bold uppercase text-[10px] tracking-wider py-1.5 px-2"
+				>{ stringutil.HumaniseWord(string(d.Status)) }</span>
+			} else {
+				<span class="badge badge-success font-bold uppercase text-[10px] tracking-wider py-1.5 px-2">{ stringutil.HumaniseWord(string(d.Status)) }</span>
+			}
+		</header>
+		<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+			<div class="lg:col-span-2 space-y-3">
+				<div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
+					<h3 class="text-sm font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide mb-4">Parties Involved</h3>
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+						<div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50">
+							<span class="block text-[10px] font-bold text-slate-400 uppercase mb-2">Initiator (Client)</span>
+							<span class="block text-sm font-bold text-slate-900 dark:text-white">{ d.InitiatorFirstName } { d.InitiatorLastName }</span>
+							<span class="block text-xs font-medium text-slate-500 mt-1">{ d.InitiatorEmail.String }</span>
+						</div>
+						<div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50">
+							<span class="block text-[10px] font-bold text-slate-400 uppercase mb-2">Defendant (Provider)</span>
+							if d.DefendantFirstName.Valid {
+								<span class="block text-sm font-bold text-slate-900 dark:text-white">{ d.DefendantFirstName.String } { d.DefendantLastName.String }</span>
+								<span class="block text-xs font-medium text-slate-500 mt-1">{ d.DefendantEmail.String }</span>
+							} else {
+								<span class="block text-sm font-medium text-slate-500 italic mt-2">No provider assigned</span>
+							}
+						</div>
+					</div>
+				</div>
+				<div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
+					<h3 class="text-sm font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide mb-4">Dispute Context</h3>
+					<div class="grid grid-cols-2 gap-4 mb-4">
+						<div>
+							<span class="block text-[10px] font-bold text-slate-400 uppercase">Target Type</span>
+							<span class="text-sm font-semibold text-slate-900 dark:text-white capitalize">{ stringutil.HumaniseWord(string(d.TargetType)) }</span>
+						</div>
+						<div>
+							<span class="block text-[10px] font-bold text-slate-400 uppercase">Target Details</span>
+							<span class="block text-sm font-semibold text-slate-900 dark:text-white text-pretty wrap-break-word whitespace-pre-wrap" title={ d.TargetTitle }>
+								{ d.TargetTitle }
+							</span>
+							<span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 break-all">{ d.TargetID.String() }</span>
+						</div>
+						<div>
+							<span class="block text-xs font-bold text-slate-400 uppercase">Target Price</span>
+							<p class="font-black text-xs text-emerald-400 drop-shadow-sm">{ stringutil.FormatMoney(d.TargetPrice, money.MWK) }</p>
+						</div>
+						<div>
+							<span class="block text-[10px] font-bold text-slate-400 uppercase">Reason</span>
+							<span class="text-sm font-semibold text-slate-900 dark:text-white capitalize">{ stringutil.HumaniseWord(string(d.Reason)) }</span>
+						</div>
+						<div class="col-span-2">
+							<span class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Description</span>
+							<p class="text-sm font-medium text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-100 dark:border-slate-700/50 whitespace-pre-wrap">
+								{ d.Description }
+							</p>
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="lg:col-span-1">
+				if d.Status != database.SupportDisputeStatusOpen && d.Status != database.SupportDisputeStatusUnderReview {
+					<div class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm sticky top-6">
+						<h3 class="text-sm font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide mb-4">Resolution Action</h3>
+						<div class="flex flex-col items-center justify-center text-center p-3">
+							<div class="w-12 h-12 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-500 mb-3">
+								<i class="fas fa-lock text-lg"></i>
+							</div>
+							<p class="text-sm font-bold text-slate-700 dark:text-slate-300">Resolution Locked</p>
+							<p class="text-xs text-slate-500 mt-1">This dispute has already been resolved. </p>
+							if d.RefundAmount.Valid {
+								<p>
+									Refund Amount: { stringutil.FormatMoney(d.RefundAmount.String, money.MWK ) }
+								</p>
+							}
+							<label class="mt-2 block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Resolution Notes</label>
+							<p
+								class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold p-3 focus:border-sky-500 focus:ring-sky-500 min-h-[100px]"
+							>{ d.ResolutionNotes.String }</p>
+						</div>
+					</div>
+				} else {
+					<form
+						hx-post={ templ.URL(fmt.Sprintf("/support/disputes/%s/resolve", d.DisputeID)) }
+						hx-target="#content-area"
+						class="bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm sticky top-6"
+					>
+						<h3 class="text-sm font-black text-slate-800 dark:text-slate-200 uppercase tracking-wide mb-4">Resolution Action</h3>
+						<input type="hidden" name="version" value={ fmt.Sprint(d.Version) }/>
+						<div class="space-y-4">
+							<div>
+								<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">New Status</label>
+								<select
+									name="status"
+									class="select select-bordered w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold focus:border-sky-500 focus:ring-sky-500"
+									required
+									onchange="const r = document.getElementById('refund-section'); if(['resolved_refund', 'resolved_partial'].includes(this.value)) { r.classList.remove('hidden'); } else { r.classList.add('hidden'); }"
+								>
+									<option value="" disabled selected?={ d.Status == database.SupportDisputeStatusOpen }>Select Resolution...</option>
+									<option value="under_review" selected?={ d.Status == database.SupportDisputeStatusUnderReview }>Mark Under Review</option>
+									<option value="resolved_partial" selected?={ d.Status == database.SupportDisputeStatusResolvedPartial }>Resolve & Partial Refund</option>
+									<option value="resolved_refund" selected?={ d.Status == database.SupportDisputeStatusResolvedRefund }>Resolve & Full Refund</option>
+									<option value="resolved_dismissed" selected?={ d.Status == database.SupportDisputeStatusResolvedDismissed }>Resolve & Dismiss</option>
+								</select>
+								@formutils.ShowError(f, "status")
+							</div>
+							<div
+								id="refund-section"
+								class={ templ.KV("hidden", d.Status != database.SupportDisputeStatusResolvedRefund && d.Status != database.SupportDisputeStatusResolvedPartial) }
+							>
+								<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">
+									Refund Amount (Max: { stringutil.FormatMoney(d.TargetPrice, money.MWK) })
+								</label>
+								<input
+									type="number"
+									step="0.01"
+									max={ d.TargetPrice }
+									name="refund_amount"
+									value={ d.RefundAmount.String }
+									class="input input-bordered w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold focus:border-sky-500 focus:ring-sky-500"
+									placeholder="0.00"
+								/>
+								@formutils.ShowError(f, "refund_amount")
+							</div>
+							<div>
+								<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Resolution Notes</label>
+								<textarea
+									name="resolution_notes"
+									class="textarea textarea-bordered w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold p-3 focus:border-sky-500 focus:ring-sky-500 min-h-[100px]"
+									placeholder="Explain the decision..."
+									required
+								>{ d.ResolutionNotes.String }</textarea>
+								@formutils.ShowError(f, "resolution_notes")
+							</div>
+							<button
+								type="submit"
+								class="btn btn-success w-full py-3"
+								hx-disabled-elt="this"
+							>
+								<span class="btn-label">Save</span>
+								<span class="btn-loading"><span class="loading loading-sm mr-2"></span></span>
+							</button>
+						</div>
+					</form>
+				}
+			</div>
+		</div>
+	</div>
+}
+
+// ResolveConflictModal renders when an Optimistic Lock failure occurs during dispute resolution.
+templ ResolveConflictModal(latest database.GetDisputeDetailRow) {
+	@cards.ModalWrapper("conflict-modal", "Update Conflict Detected") {
+		<div class="p-4 text-center space-y-4">
+			<div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 mb-2">
+				<i class="fas fa-exclamation-triangle text-2xl"></i>
+			</div>
+			<h3 class="text-lg font-black text-slate-900 dark:text-white">Another support staff modified this dispute</h3>
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				While you were reviewing this dispute, it was updated by another team member. Your changes were halted to prevent overwriting their work.
+			</p>
+			<div class="text-left bg-slate-50 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 mt-4 mb-6">
+				<h4 class="text-xs font-black uppercase text-slate-500 mb-2">Current State (Version { fmt.Sprint(latest.Version) })</h4>
+				<div class="grid grid-cols-2 gap-2 text-sm">
+					<div class="text-slate-500">Status:</div>
+					<div class="font-bold text-slate-900 dark:text-white">{ string(latest.Status) }</div>
+					<div class="text-slate-500">Updated By:</div>
+					<div class="font-bold text-slate-900 dark:text-white">
+						if latest.AssignedAdminID.Valid {
+							{ latest.AdminFirstName.String } { latest.AdminLastName.String }
+						} else {
+							System
+						}
+					</div>
+				</div>
+			</div>
+			<div class="flex gap-3 pt-2">
+				<button
+					type="button"
+					class="btn flex-1 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700  fborder-none rounded-xl"
+					onclick="document.getElementById('conflict-modal').remove()"
+				>
+					Cancel
+				</button>
+				<button
+					type="button"
+					class="btn flex-1 bg-sky-600 text-white hover:bg-sky-700 border-none rounded-xl"
+					hx-get={ fmt.Sprintf("/support/disputes/%s", latest.DisputeID) }
+					hx-target="#content-area"
+				>
+					Refresh
+				</button>
+			</div>
+		</div>
+	}
+}

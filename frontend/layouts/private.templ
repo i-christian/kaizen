@@ -1,0 +1,268 @@
+package layouts
+
+import "qlikrasen/frontend/pkg/topbar"
+import "qlikrasen/frontend/pkg/sidebar"
+import "qlikrasen/frontend/pkg/toast"
+
+templ Private(userRole, name, flashMsg, flashType string) {
+	<!DOCTYPE html>
+	<html lang="en" class="h-dvh mx-auto max-w-[1440px] bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-300">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width,initial-scale=1"/>
+			<title>{ name }</title>
+			<link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico?v=1"/>
+			<link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png"/>
+			<link rel="icon" type="image/png" sizes="32x32" href="/assets/images/favicon-32x32.png"/>
+			<link rel="icon" type="image/png" sizes="16x16" href="/assets/images/favicon-16x16.png"/>
+			<link rel="manifest" href="/assets/images/site.webmanifest"/>
+			<link href="/assets/css/output.css" rel="stylesheet"/>
+			<script src="/assets/js/auth.js" defer></script>
+			<script src="/assets/js/timezone.js" defer></script>
+			<link rel="stylesheet" href="/assets/fontawesome/css/all.min.css"/>
+			<script src="/assets/js/htmx.min.js"></script>
+			<script src="/assets/js/htmx-ext-ws.js"></script>
+			<script>
+				if (
+					localStorage.theme === "dark" ||
+					(!("theme" in localStorage) &&
+						window.matchMedia("(prefers-color-scheme: dark)").matches)
+				) {
+					document.documentElement.classList.add("dark");
+				} else {
+					document.documentElement.classList.remove("dark");
+				}
+
+				const isDesktopInit = window.innerWidth >= 1024;
+				const savedSidebar = localStorage.getItem("sidebarExpanded");
+				let initExpanded = isDesktopInit;
+
+				if (isDesktopInit && savedSidebar !== null) {
+					initExpanded = savedSidebar === "true";
+				} else if (!isDesktopInit) {
+					initExpanded = false;
+				}
+
+				document.documentElement.setAttribute(
+					"data-sidebar-expanded",
+					initExpanded.toString(),
+				);
+			</script>
+			<style>
+				:root {
+					--sidebar-width-expanded: 14rem;
+					--sidebar-width-collapsed: 5rem;
+				}
+
+				#sidebar {
+					transition:
+						width 300ms cubic-bezier(0.4, 0, 0.2, 1),
+						transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+				}
+
+				#content-area,
+				#header {
+					transition: margin-left 300ms cubic-bezier(0.4, 0, 0.2, 1);
+				}
+
+				@media (min-width: 1024px) {
+					html[data-sidebar-expanded="true"] #sidebar {
+						width: var(--sidebar-width-expanded);
+						transform: translateX(0);
+					}
+					html[data-sidebar-expanded="true"] #content-area,
+					html[data-sidebar-expanded="true"] #header {
+						margin-left: var(--sidebar-width-expanded);
+					}
+
+					html[data-sidebar-expanded="false"] #sidebar {
+						width: var(--sidebar-width-collapsed);
+						transform: translateX(0);
+					}
+					html[data-sidebar-expanded="false"] #content-area,
+					html[data-sidebar-expanded="false"] #header {
+						margin-left: var(--sidebar-width-collapsed);
+					}
+				}
+
+				@media (max-width: 1023px) {
+					#sidebar {
+						width: var(--sidebar-width-expanded);
+					}
+					#content-area,
+					#header {
+						margin-left: 0;
+					}
+
+					html[data-sidebar-expanded="true"] #sidebar {
+						transform: translateX(0);
+					}
+					html[data-sidebar-expanded="false"] #sidebar {
+						transform: translateX(-100%);
+					}
+				}
+
+				html[data-sidebar-expanded="false"] .nav-text {
+					display: none;
+				}
+				html[data-sidebar-expanded="true"] .nav-text {
+					display: block;
+					opacity: 1;
+					transition: opacity 150ms ease-in-out 100ms;
+				}
+			</style>
+		</head>
+		<body class="font-sans text-slate-800 dark:text-slate-200">
+			<header
+				id="header"
+				class="fixed top-0 left-0 right-0 z-10 flex h-15 items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4"
+			>
+				<div class="flex items-center gap-4">
+					<button id="toggle-sidebar" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-100 hover:cursor-pointer">
+						<i class="fas fa-bars"></i>
+					</button>
+					<h1 class="text-xl font-bold text-slate-800 dark:text-slate-100">{ name }</h1>
+				</div>
+				@topbar.TopBar()
+			</header>
+			<aside id="sidebar" class="fixed top-0 left-0 z-5 h-full border-r border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+				<div class="flex h-full flex-col pt-15">
+					@sidebar.NavList(userRole)
+				</div>
+			</aside>
+			<div id="toast-container" class="fixed top-4 right-4 z-15 flex flex-col gap-3 pointer-events-none">
+				@toast.Toast(flashMsg, flashType)
+			</div>
+			<main id="content-area" class="pt-15">
+				{ children... }
+			</main>
+			<div id="modal-area"></div>
+			<script>
+				document.addEventListener("DOMContentLoaded", () => {
+					const sidebar = document.getElementById("sidebar");
+
+					let isDesktop = window.innerWidth >= 1024;
+					let isExpanded =
+						document.documentElement.getAttribute("data-sidebar-expanded") ===
+						"true";
+
+					const applyLayout = () => {
+						isDesktop = window.innerWidth >= 1024;
+						document.documentElement.setAttribute(
+							"data-sidebar-expanded",
+							isExpanded.toString(),
+						);
+					};
+
+					const highlightActiveLink = () => {
+						const currentPath = window.location.pathname;
+						const links = document.querySelectorAll(".nav-link");
+
+						let bestMatch = null;
+						let maxMatchLength = 0;
+
+						links.forEach((link) => {
+							const linkPath = link.getAttribute("href");
+							if (linkPath === "/") {
+								if (currentPath === "/") {
+									bestMatch = link;
+									maxMatchLength = 1;
+								}
+							} else if (currentPath.startsWith(linkPath)) {
+								if (linkPath.length > maxMatchLength) {
+									bestMatch = link;
+									maxMatchLength = linkPath.length;
+								}
+							}
+						});
+
+						const activeLinkClasses = [
+							"bg-sky-100",
+							"dark:bg-sky-950",
+							"text-sky-700",
+							"dark:text-sky-400",
+						];
+						const activeIconClasses = ["text-sky-600", "dark:text-sky-400"];
+
+						links.forEach((link) => {
+							if (link === bestMatch) {
+								link.classList.add(...activeLinkClasses);
+								link
+									.querySelector(".nav-icon")
+									?.classList.add(...activeIconClasses);
+							} else {
+								link.classList.remove(...activeLinkClasses);
+								link
+									.querySelector(".nav-icon")
+									?.classList.remove(...activeIconClasses);
+							}
+						});
+					};
+
+					document.body.addEventListener("click", (e) => {
+						const toggleBtn = e.target.closest("#toggle-sidebar");
+						if (toggleBtn) {
+							e.stopPropagation();
+							isExpanded = !isExpanded;
+							if (isDesktop) {
+								localStorage.setItem("sidebarExpanded", isExpanded);
+							}
+							applyLayout();
+							return;
+						}
+
+						if (!isDesktop && isExpanded) {
+							if (
+								sidebar &&
+								!sidebar.contains(e.target) &&
+								!e.target.closest("#toggle-sidebar")
+							) {
+								isExpanded = false;
+								applyLayout();
+							}
+						}
+					});
+
+					window.addEventListener("resize", () => {
+						const wasDesktop = isDesktop;
+						isDesktop = window.innerWidth >= 1024;
+
+						if (wasDesktop && !isDesktop) {
+							isExpanded = false;
+							applyLayout();
+						} else if (!wasDesktop && isDesktop) {
+							let saved = localStorage.getItem("sidebarExpanded");
+							isExpanded = saved !== null ? saved === "true" : true;
+							applyLayout();
+						}
+					});
+
+					highlightActiveLink();
+
+					document.body.addEventListener("htmx:afterSwap", () => {
+						highlightActiveLink();
+					});
+
+					document.body.addEventListener("htmx:beforeRequest", () => {
+						if (!isDesktop && isExpanded) {
+							isExpanded = false;
+							applyLayout();
+						}
+					});
+
+					window.addEventListener("popstate", () => {
+						isDesktop = window.innerWidth >= 1024;
+						applyLayout();
+					});
+				});
+
+				document.body.addEventListener("htmx:beforeSwap", function (evt) {
+					if (evt.detail.xhr.status >= 400 && evt.detail.xhr.status <= 500) {
+						evt.detail.shouldSwap = true;
+						evt.detail.isError = false;
+					}
+				});
+			</script>
+		</body>
+	</html>
+}

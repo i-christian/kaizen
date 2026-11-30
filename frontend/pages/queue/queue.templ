@@ -1,0 +1,267 @@
+package queue
+
+import (
+	"fmt"
+	"github.com/google/uuid"
+	"github.com/i-christian/pgqueue"
+
+	"qlikrasen/frontend/pkg/pagination"
+	"qlikrasen/frontend/pkg/cards"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+func truncatePayload(payload []byte, limit int) string {
+	if len(payload) == 0 {
+		return ""
+	}
+
+	runes := []rune(string(payload))
+	if len(runes) > limit {
+		return string(runes[:limit]) + "\n\n... [truncated for display]"
+	}
+
+	return string(runes)
+}
+
+templ TaskList(
+	tasks []pgqueue.TaskInfo,
+	currentStatus string,
+	timezone string,
+	userRole string,
+	currentPage int,
+	totalPages int,
+) {
+	<section
+		id="task-list"
+		class="mx-auto p-4 space-y-4 animate-in fade-in duration-500"
+	>
+		<header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+			<div class="flex items-center gap-3 text-sm">
+				<a
+					href={ templ.URL("/dashboard/" + userRole) }
+					hx-get={ templ.URL("/dashboard/" + userRole) }
+					hx-target="#content-area"
+					hx-push-url="true"
+					title="Dashboard"
+					class="text-slate-500 hover:text-sky-600 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2"
+				>
+					<i class="fas fa-arrow-left text-xs"></i>Back
+				</a>
+				<span class="text-slate-300 dark:text-slate-600">/</span>
+				<h2 class="hidden sm:block text-slate-900 dark:text-white font-black tracking-tight text-lg">
+					<span class="text-slate-400 dark:text-slate-500 font-medium">Worker Tasks</span>
+				</h2>
+			</div>
+			<div>
+				<p class="hidden lg:block text-sm text-slate-500 dark:text-slate-400">
+					Manage background jobs and retries
+				</p>
+			</div>
+			<div class="flex gap-2">
+				<select
+					name="status"
+					hx-get={ templ.URL("/admin/queue/tasks") }
+					hx-target="#content-area"
+					hx-push-url="true"
+					class="select select-bordered w-fit"
+				>
+					<option value="all" selected?={ currentStatus == "all" || currentStatus == "" }>All Statuses</option>
+					<option value="pending" selected?={ currentStatus == string(pgqueue.TaskPending) }>Pending</option>
+					<option value="processing" selected?={ currentStatus == string(pgqueue.TaskProcessing) }>Processing</option>
+					<option value="failed" selected?={ currentStatus == string(pgqueue.TaskFailed) }>Failed</option>
+					<option value="done" selected?={ currentStatus == string(pgqueue.TaskDone) }>Done</option>
+				</select>
+			</div>
+		</header>
+		<div class="overflow-x-auto rounded-lg border dark:border-slate-700">
+			<table class="min-w-full divide-y dark:divide-slate-700">
+				<thead class="bg-slate-100 dark:bg-slate-800 text-sm">
+					<tr>
+						<th class="w-12 px-2"></th>
+						<th class="px-4 py-1 text-left font-semibold">Type</th>
+						<th class="px-4 py-1 text-left font-semibold">Status</th>
+						<th class="px-4 py-1 text-left font-semibold">Attempts</th>
+						<th class="px-4 py-1 text-left font-semibold">Created At</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y dark:divide-slate-700 bg-white dark:bg-slate-900 text-sm">
+					if len(tasks) == 0 {
+						<tr>
+							<td colspan="5" class="text-center py-8 text-slate-500">
+								No tasks found for this filter.
+							</td>
+						</tr>
+					}
+					for idx := range tasks {
+						<tr class="group hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+							<td class="text-center align-top pt-2">
+								<button class="btn btn-secondary p-2" onclick="const row = this.closest('tr').nextElementSibling; row.classList.toggle('hidden'); this.firstElementChild.classList.toggle('rotate-180');">
+									<i class="fas fa-chevron-down transition-transform duration-200"></i>
+								</button>
+							</td>
+							<td class="px-4 py-1 align-top font-mono text-xs text-slate-700 dark:text-slate-300">
+								{ tasks[idx].Type }
+							</td>
+							<td class="px-4 py-1 align-top">
+								<span
+									class={ templ.Classes("inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold", 
+									templ.KV("bg-amber-100 text-amber-700", tasks[idx].Status == pgqueue.TaskPending),
+									templ.KV("bg-sky-100 text-sky-700", tasks[idx].Status == pgqueue.TaskProcessing),
+									templ.KV("bg-emerald-100 text-emerald-700", tasks[idx].Status == pgqueue.TaskDone),
+									templ.KV("bg-rose-100 text-rose-700", tasks[idx].Status == pgqueue.TaskFailed)) }
+								>
+									{ stringutil.HumaniseWord(string(tasks[idx].Status)) }
+								</span>
+							</td>
+							<td class="px-4 py-1 align-top text-slate-600 dark:text-slate-400">
+								{ fmt.Sprintf("%d / %d", tasks[idx].Attempts, tasks[idx].MaxRetries) }
+							</td>
+							<td class="px-4 py-1 align-top text-slate-600 dark:text-slate-400">
+								{ timeutil.FormatToUserTimezone(tasks[idx].CreatedAt, timezone, "02 Jan 15:04:05") }
+							</td>
+						</tr>
+						<tr class="hidden">
+							<td colspan="5" class="bg-slate-50 dark:bg-slate-950 px-6 py-4 border-t dark:border-slate-800">
+								<div class="flex flex-col sm:flex-row justify-between items-start gap-4">
+									<div class="space-y-3 w-full overflow-hidden">
+										if tasks[idx].LastError.Valid {
+											<div class="text-xs font-semibold text-rose-600 flex items-center gap-2">
+												<i class="fas fa-exclamation-triangle"></i> Last Error: { tasks[idx].LastError.String }
+											</div>
+										}
+										if len(tasks[idx].Payload) > 0 && string(tasks[idx].Payload) != "null" && string(tasks[idx].Payload) != "{}" {
+											<div>
+												<h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Payload</h4>
+												<pre class="text-xs text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded p-3 overflow-x-auto whitespace-pre-wrap break-all">
+													<code>{ truncatePayload(tasks[idx].Payload, 300) }</code>
+												</pre>
+											</div>
+										}
+									</div>
+									if tasks[idx].Status == pgqueue.TaskFailed || tasks[idx].Status == pgqueue.TaskProcessing {
+										<div class="shrink-0 mt-2 sm:mt-0">
+											<button
+												hx-get={ templ.URL(fmt.Sprintf("/admin/queue/tasks/%v/retry", tasks[idx].ID.String())) }
+												hx-target="#modal-area"
+												class="btn btn-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-sm"
+												title="Retry Task"
+											>
+												<i class="fas fa-redo-alt mr-1.5 text-sky-500"></i>
+											</button>
+										</div>
+									}
+								</div>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		if totalPages > 1 {
+			@pagination.PaginationControls(totalPages, currentPage, fmt.Sprintf("/admin/queue/tasks?status=%s&", currentStatus), "#content-area")
+		}
+	</section>
+}
+
+templ RetryTaskConfirmation(taskID uuid.UUID) {
+	@cards.ModalWrapper("retry-task-modal", "Retry Task") {
+		<div class="p-4 text-center">
+			<div class="w-16 h-16 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center mx-auto mb-4 shadow-inner border border-amber-200 dark:border-amber-800">
+				<i class="fas fa-redo-alt text-amber-600 text-2xl"></i>
+			</div>
+			<h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Retry Task?</h3>
+			<p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+				Are you sure you want to manually retry this background task? This will reset its attempt count and push it back into the pending queue.
+			</p>
+			<form
+				hx-post={ templ.URL(fmt.Sprintf("/admin/queue/tasks/%s/retry", taskID.String())) }
+				hx-target="#modal-area"
+				hx-swap="innerHTML"
+				class="p-4 space-y-4"
+			>
+				@cards.ModalFormFooter("Confirm Retry", "Processing...")
+			</form>
+		</div>
+	}
+}
+
+templ CronList(
+	crons []pgqueue.CronJob,
+	userRole string,
+	timezone string,
+	currentPage int,
+	totalPages int,
+) {
+	<section id="cron-list" class="mx-auto p-4 space-y-4 animate-in fade-in duration-500">
+		<header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+			<div>
+				<div class="flex items-center gap-3 text-sm">
+					<a
+						href={ templ.URL("/dashboard/" + userRole) }
+						hx-get={ templ.URL("/dashboard/" + userRole) }
+						hx-target="#content-area"
+						hx-push-url="true"
+						title="Dashboard"
+						class="text-slate-500 hover:text-sky-600 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2"
+					>
+						<i class="fas fa-arrow-left text-xs"></i> Back
+					</a>
+					<span class="text-slate-300 dark:text-slate-600">/</span>
+					<h2 class="hidden sm:block text-slate-900 dark:text-white font-black tracking-tight text-lg">
+						<span class="text-slate-400 dark:text-slate-500 font-medium">Worker Cron Jobs</span>
+					</h2>
+				</div>
+				<p class="text-sm text-slate-500 dark:text-slate-400">
+					Automated recurring system jobs
+				</p>
+			</div>
+		</header>
+		<div class="overflow-x-auto rounded-lg border dark:border-slate-700">
+			<table class="min-w-full divide-y dark:divide-slate-700">
+				<thead class="bg-slate-100 dark:bg-slate-800 text-sm">
+					<tr>
+						<th class="px-4 py-1 text-left font-semibold">Name</th>
+						<th class="px-4 py-1 text-left font-semibold">Expression</th>
+						<th class="px-4 py-1 text-left font-semibold">Last Run</th>
+						<th class="px-4 py-1 text-left font-semibold">Next Run</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y dark:divide-slate-700 bg-white dark:bg-slate-900 text-sm">
+					if len(crons) == 0 {
+						<tr><td colspan="4" class="text-center py-8 text-slate-500">No cron jobs configured.</td></tr>
+					}
+					for idx := range crons {
+						<tr class="hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+							<td class="px-4 py-3 align-top">
+								<p class="font-bold text-slate-800 dark:text-slate-200">{ crons[idx].Name }</p>
+							</td>
+							<td class="px-4 py-3 align-top">
+								<span class="bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300 font-mono text-xs px-2 py-1 rounded">
+									{ crons[idx].Expression }
+								</span>
+							</td>
+							<td class="px-4 py-3 align-top text-slate-600 dark:text-slate-400">
+								if crons[idx].LastRunAt.Valid {
+									{ timeutil.FormatToUserTimezone(crons[idx].LastRunAt.Time, timezone, "02 Jan 15:04:05") }
+								} else {
+									<span class="italic text-slate-400">Never</span>
+								}
+							</td>
+							<td class="px-4 py-3 align-top text-slate-600 dark:text-slate-400">
+								if crons[idx].NextRunAt.Valid {
+									{ timeutil.FormatToUserTimezone(crons[idx].NextRunAt.Time, timezone, "02 Jan 15:04:05") }
+								} else {
+									<span class="italic text-rose-400">Not scheduled</span>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		if totalPages > 1 {
+			@pagination.PaginationControls(totalPages, currentPage, "/admin/queue/crons?", "#content-area")
+		}
+	</section>
+}

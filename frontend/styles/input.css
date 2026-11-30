@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@import "./components/buttons.css";
+@import "./components/cards.css";
+@import "./components/tables.css";
+@import "./components/pagination.css";
+@import "./components/modal_forms.css";
+@import "./components/tabs.css";
+@import "./components/marketplace.css";
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInFromBottom {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes zoomIn {
+  from {
+    transform: scale(var(--tw-enter-scale, 1));
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@utility zoom-in-95 {
+  --tw-enter-scale: 0.95;
+  animation-name: zoomIn;
+}
+
+@utility animate-in {
+  animation-duration: 500ms;
+  animation-fill-mode: forwards;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@utility fade-in {
+  animation-name: fadeIn;
+}
+
+@utility slide-in {
+  animation-name: slideIn;
+}
+
+@utility slide-in-from-bottom-4 {
+  animation-name: slideInFromBottom;
+}
+
+@utility duration-700 {
+  animation-duration: 700ms;
+}
+
+@utility bg-base-100 {
+  background-color: var(--color-base-100);
+}
+
+@utility border-base-300 {
+  border-color: var(--color-base-300);
+}
+
+@utility rounded-box {
+  @apply rounded-xl;
+}
+
+@utility scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility scrollbar-default {
+  scrollbar-width: auto;
+  -ms-overflow-style: auto;
+  &::-webkit-scrollbar {
+    display: block;
+  }
+}
+
+@utility truncate-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

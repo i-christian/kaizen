@@ -1,0 +1,837 @@
+package apply
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"qlikrasen/internal/pkg/form"
+	"qlikrasen/frontend/pkg/formutils"
+	"qlikrasen/frontend/pkg/cards"
+)
+
+templ profileScript() {
+	<script>
+		function updateBioCounter(input) {
+			const counter = document.getElementById("bio-char-counter");
+			const minHint = document.getElementById("bio-min-hint");
+			const length = input.value.length;
+			const min = 50;
+			const max = 250;
+
+			if (length > 0) {
+				counter.classList.remove("hidden");
+				counter.textContent = `${length}/${max}`;
+			} else {
+				counter.classList.add("hidden");
+			}
+
+			if (length < min) {
+				counter.classList.add("text-amber-500", "font-bold");
+				counter.classList.remove("text-slate-400", "text-red-500");
+				if (minHint)
+					minHint.textContent = `At least ${min - length} more characters needed`;
+			} else if (length > max) {
+				counter.classList.add("text-red-500", "font-bold");
+				counter.classList.remove("text-slate-400", "text-amber-500");
+				if (minHint)
+					minHint.textContent = `Character limit exceeded (${max} max)`;
+			} else {
+				counter.classList.remove("text-amber-500", "text-red-500", "font-bold");
+				counter.classList.add("text-slate-400");
+				if (minHint) minHint.textContent = `Looks good!`;
+			}
+		}
+
+		document.addEventListener("DOMContentLoaded", () => {
+			const bioInput = document.getElementById("bio-input");
+			if (bioInput && bioInput.value.length > 0) {
+				updateBioCounter(bioInput);
+			}
+		});
+
+		document.addEventListener("htmx:load", () => {
+			const bioInput = document.getElementById("bio-input");
+			if (bioInput && bioInput.value.length > 0) {
+				updateBioCounter(bioInput);
+			}
+		});
+	</script>
+}
+
+templ Step1Profile(currency string, f *form.Form) {
+	@profileScript()
+	<div class="animate-in fade-in slide-in-from-right-4 duration-300">
+		<header class="mb-10 text-center">
+			<h2 class="text-xs font-black text-sky-500 uppercase tracking-widest mb-2">Step 1 of 4</h2>
+			<h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Professional Profile</h1>
+		</header>
+		<form
+			hx-post={ templ.URL("/tutor/apply/step1") }
+			hx-target="#content-area"
+			class="space-y-6"
+		>
+			<div class="relative">
+				<div class="flex justify-between items-center mb-2">
+					<label class="block text-xs font-black uppercase tracking-widest text-slate-400">Professional Bio</label>
+					<span id="bio-min-hint" class="text-[10px] text-slate-400 font-medium tracking-tight">Minimum 50 characters required</span>
+				</div>
+				<div class="relative">
+					<textarea
+						id="bio-input"
+						name="bio"
+						rows="6"
+						minlength="50"
+						maxlength="250"
+						placeholder="Tell students about your background, teaching style, and expertise..."
+						class={ formutils.InputClass(f, "bio"), "text-sm rounded-2xl w-full pb-8 resize-none shadow-sm transition-all" }
+						oninput="updateBioCounter(this)"
+					>{ formutils.GetValue(f, "bio") }</textarea>
+					<span id="bio-char-counter" class="absolute right-4 bottom-3 text-[11px] text-slate-400 hidden font-medium pointer-events-none">
+						0/250
+					</span>
+				</div>
+				@formutils.ShowError(f, "bio")
+			</div>
+			<div>
+				<label class="block text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Hourly Rate ({ currency })</label>
+				<input
+					type="number"
+					name="rate"
+					min="500"
+					step="any"
+					class={ formutils.InputClass(f, "rate"), "font-black rounded-xl w-full shadow-sm" }
+					value={ formutils.GetDefault(f, "rate", "1000") }
+				/>
+				<span class="text-[11px] text-slate-400 mt-1 block">Minimum rate is { currency } 500.00 per hour</span>
+				@formutils.ShowError(f, "rate")
+			</div>
+			<div class="pt-6 flex justify-end">
+				<button
+					type="submit"
+					hx-disabled-elt="this"
+					title="Next Step"
+					class="bg-sky-600 text-white px-4 py-2 rounded-xl font-bold hover:bg-sky-700 hover:cursor-pointer transition-all shadow-md hover:shadow-lg active:scale-95"
+				><span class="hidden sm:inline">Next </span><i class="fas fa-arrow-right ml-2"></i></button>
+			</div>
+		</form>
+	</div>
+}
+
+templ subjectSelectionScript() {
+	<script>
+		function showClientToast(message, type) {
+			const container = document.getElementById("toast-container");
+			if (!container) return;
+
+			const isError = type === "error";
+			const bgClass = isError
+				? "bg-red-600 text-white"
+				: "bg-green-600 text-white";
+			const iconClass = isError ? "fa-exclamation-circle" : "fa-check-circle";
+
+			const toastHtml = `
+				<div role="status" aria-live="polite" class="pointer-events-auto w-full rounded-xl shadow-xl px-4 py-4 text-sm flex items-start gap-3 transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${bgClass}" data-timeout="4000">
+					<span aria-hidden="true"><i class="fas ${iconClass}"></i></span>
+					<p class="flex-1">${message}</p>
+					<button type="button" class="text-xl leading-none opacity-70 hover:opacity-100 hover:cursor-pointer" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button>
+				</div>
+			`;
+
+			container.insertAdjacentHTML("afterbegin", toastHtml);
+			const el = container.firstElementChild;
+			setTimeout(() => {
+				el.classList.add("opacity-0", "translate-x-4");
+				setTimeout(() => el.remove(), 300);
+			}, 4000);
+		}
+
+		function updateSubjectState() {
+			const container = document.getElementById("selected-subjects");
+			if (!container) return;
+
+			const hasVariants =
+				container.querySelectorAll('input[name="variant_ids"]').length > 0;
+			const placeholder = document.getElementById("no-subjects-placeholder");
+
+			if (hasVariants) {
+				if (placeholder) placeholder.remove();
+			} else {
+				if (!placeholder) {
+					container.insertAdjacentHTML(
+						"afterbegin",
+						'<p id="no-subjects-placeholder" class="text-xs text-slate-400 italic self-center mx-auto">No subjects selected yet.</p>',
+					);
+				}
+			}
+		}
+
+		function toggleLevelSelect(selectEl) {
+			const levelSelect = document.getElementById("level-select");
+			if (!levelSelect) return;
+
+			if (selectEl.value === "academic") {
+				levelSelect.classList.remove("hidden");
+			} else {
+				levelSelect.classList.add("hidden");
+				levelSelect.value = "";
+				htmx.trigger(levelSelect, "change");
+			}
+		}
+
+		function removeSubject(btn) {
+			const tag = btn.closest(".inline-flex, .group");
+			if (tag) tag.remove();
+
+			updateSubjectState();
+
+			const searchInput = document.querySelector(
+				'input[name="subject_search"]',
+			);
+			if (searchInput) {
+				htmx.trigger(searchInput, "input");
+			}
+		}
+
+		document.addEventListener("DOMContentLoaded", () => {
+			updateSubjectState();
+			const catSelect = document.getElementById("category-select");
+			if (catSelect) toggleLevelSelect(catSelect);
+		});
+
+		document.addEventListener("htmx:afterSwap", function (e) {
+			if (
+				e.target &&
+				(e.target.id === "selected-subjects" ||
+					e.target.closest("#selected-subjects"))
+			) {
+				updateSubjectState();
+				const searchInput = document.querySelector(
+					'input[name="subject_search"]',
+				);
+				if (searchInput) {
+					htmx.trigger(searchInput, "input");
+				}
+			}
+		});
+
+		document.addEventListener("htmx:configRequest", function (e) {
+			const path = String(
+				(e.detail && e.detail.path) ||
+					(e.target && e.target.getAttribute("hx-get")) ||
+					"",
+			);
+			if (path.includes("/tutor/subjects/search")) {
+				const variantInputs = document.querySelectorAll(
+					'input[name="variant_ids"]',
+				);
+				const ids = Array.from(variantInputs).map((input) => input.value);
+				if (ids.length > 0) {
+					e.detail.parameters["variant_ids"] = ids.join(",");
+				}
+			}
+		});
+
+		document.addEventListener("htmx:beforeRequest", function (e) {
+			const resultsContainer = document.getElementById("subject-results");
+			if (!resultsContainer) return;
+
+			const path = String(
+				(e.detail && e.detail.path) ||
+					(e.target && e.target.getAttribute("hx-get")) ||
+					"",
+			);
+
+			if (
+				e.target.closest("#subject-results") &&
+				path.includes("/tutor/subjects/add/")
+			) {
+				const currentCount = document.querySelectorAll(
+					'input[name="variant_ids"]',
+				).length;
+				const max = parseInt(resultsContainer.getAttribute("data-max"), 10);
+
+				if (currentCount >= max) {
+					e.preventDefault();
+					showClientToast(
+						`You can only select up to ${max} subjects.`,
+						"error",
+					);
+				}
+			}
+		});
+	</script>
+}
+
+templ Step2Subjects(selectedVariants []database.GetTutorSelectedVariantsRow, categories []database.SubjectsSubjectCategory, levels []database.IdentityEducationLevel, maxSubjects int) {
+	@subjectSelectionScript()
+	<div class="animate-in fade-in slide-in-from-right-4 duration-300">
+		<header class="mb-10 text-center">
+			<h2 class="text-xs font-black text-sky-500 uppercase tracking-widest mb-2">Step 2 of 4</h2>
+			<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight">Select Expertise (Max { fmt.Sprint(maxSubjects) })</h1>
+		</header>
+		<form
+			id="subject-search-form"
+			hx-get={ templ.URL("/tutor/subjects/search") }
+			hx-target="#subject-results"
+			hx-trigger="input delay:300ms from:input, change from:select"
+			class="flex flex-col sm:flex-row gap-4 mb-4"
+		>
+			<div class="flex gap-2 w-full sm:w-auto">
+				<select
+					name="category"
+					id="category-select"
+					aria-label="Filter by Category"
+					onchange="toggleLevelSelect(this)"
+					class="select select-bordered w-full sm:w-fit capitalize focus:ring-2 focus:ring-sky-500"
+				>
+					<option value="">All Categories</option>
+					for idx := range categories {
+						<option value={ string(categories[idx]) }>{ string(categories[idx]) }</option>
+					}
+				</select>
+				<select
+					name="level"
+					id="level-select"
+					aria-label="Filter by Level"
+					class="select select-bordered w-full sm:w-fit capitalize focus:ring-2 focus:ring-sky-500 hidden"
+				>
+					<option value="">All Levels</option>
+					for idx := range levels {
+						<option value={ string(levels[idx]) }>{ string(levels[idx]) }</option>
+					}
+				</select>
+			</div>
+			<div class="relative grow">
+				<input
+					type="text"
+					placeholder="Search subjects..."
+					class={ "block w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 " +
+				"bg-white dark:bg-slate-900 shadow-sm transition-all duration-200 " +
+				"placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 " +
+				"dark:text-slate-200 dark:placeholder:text-slate-500" }
+					name="subject_search"
+				/>
+			</div>
+		</form>
+		<form
+			hx-post={ templ.URL("/tutor/apply/step2") }
+			hx-target="#content-area"
+			class="space-y-4"
+		>
+			<div
+				id="subject-results"
+				aria-live="polite"
+				data-max={ fmt.Sprint(maxSubjects) }
+				class="empty:hidden max-h-48 overflow-y-auto rounded-xl shadow-lg border"
+			></div>
+			<div
+				id="selected-subjects"
+				class="flex flex-wrap gap-2 min-h-[50px] p-4 rounded-md bg-slate-100 dark:bg-slate-700 shadow-md"
+			>
+				if len(selectedVariants) > 0 {
+					for idx := range selectedVariants {
+						@SelectedSubjectTagFromRow(selectedVariants[idx])
+					}
+				} else {
+					<p id="no-subjects-placeholder" class="text-xs text-slate-400 italic self-center mx-auto">No subjects selected yet.</p>
+				}
+			</div>
+			<div class="pt-4 flex justify-between">
+				<button
+					type="button"
+					hx-get={ templ.URL("/tutor/apply/step1") }
+					hx-target="#content-area"
+					hx-swap="outerHTML"
+					class="text-slate-500 font-bold hover:cursor-pointer"
+				>Back</button>
+				<button
+					type="submit"
+					hx-disabled-elt="this"
+					class="bg-sky-600 text-white px-8 py-3 rounded-xl font-bold hover:cursor-pointer"
+				>Next Step <i class="fas fa-arrow-right ml-2"></i></button>
+			</div>
+		</form>
+	</div>
+}
+
+templ SelectedSubjectTagFromRow(v database.GetTutorSelectedVariantsRow) {
+	<div class="inline-flex items-center gap-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm animate-in zoom-in duration-200">
+		<input type="hidden" name="variant_ids" value={ v.VariantID.String() }/>
+		<div class="flex flex-col">
+			<span class="text-xs font-bold leading-none">{ v.SubjectName }</span>
+			<span class="text-[9px] uppercase tracking-tighter opacity-60 font-black">{ string(v.Level) }</span>
+		</div>
+		<button type="button" onclick="removeSubject(this)" class="ml-1 text-slate-400 hover:text-red-500 transition-colors cursor-pointer">
+			<i class="fas fa-times-circle text-xs"></i>
+		</button>
+	</div>
+}
+
+templ SelectedSubjectTag(v database.GetVariantByIDFullRow) {
+	<div
+		class="group inline-flex items-center gap-3 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 pl-3 pr-2 py-2 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm hover:border-sky-300 dark:hover:border-sky-500/50 hover:shadow-md transition-all animate-in fade-in zoom-in duration-300"
+	>
+		<input type="hidden" name="variant_ids" value={ v.VariantID.String() }/>
+		<div class="flex flex-col">
+			<span class="text-xs font-bold leading-tight tracking-tight">
+				{ v.SubjectName }
+			</span>
+			<span class="text-[8px] font-black uppercase tracking-widest text-sky-500 dark:text-sky-400 opacity-90">
+				{ string(v.Level) }
+				if v.CurriculumName.Valid {
+					<span class="mx-1 text-slate-300 dark:text-slate-600">•</span> { v.CurriculumName.String }
+				}
+			</span>
+		</div>
+		<button
+			type="button"
+			onclick="removeSubject(this)"
+			aria-label="Remove subject"
+			class="ml-1 h-7 w-7 flex items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30 dark:hover:text-red-400 transition-colors duration-200 cursor-pointer"
+		>
+			<i class="fas fa-times text-[10px]"></i>
+		</button>
+	</div>
+}
+
+templ SubjectSearchResult(variants []database.SearchVariantsRow) {
+	for idx := range variants {
+		<div
+			class="p-3 hover:bg-sky-50 dark:hover:bg-sky-900/30 cursor-pointer flex justify-between items-center group"
+			hx-get={ string(templ.URL(fmt.Sprintf("/tutor/subjects/add/%s", variants[idx].VariantID))) }
+			hx-target="#selected-subjects"
+			hx-swap="beforeend"
+		>
+			<div>
+				<div class="text-sm font-bold text-slate-900 dark:text-white">{ variants[idx].SubjectName }</div>
+				<div class="text-[10px] uppercase font-black text-slate-400">{ string(variants[idx].Level) } - { variants[idx].CurriculumName.String }</div>
+			</div>
+			<i class="fas fa-plus text-xs text-sky-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+		</div>
+	}
+}
+
+templ qualificationScript(hasDocs bool) {
+	<script>
+		function updateQualificationState() {
+			const docTypeSelect = document.getElementById("doc_type");
+			const fileInput = document.getElementById("qualification_file");
+			const reviewBtn = document.getElementById("review-app-btn");
+			const uploadedDocsContainer =
+				document.getElementById("uploaded-documents");
+
+			const isTypeSelected = docTypeSelect && docTypeSelect.value !== "";
+			if (fileInput) {
+				fileInput.disabled = !isTypeSelected;
+				if (!isTypeSelected) {
+					fileInput.classList.add("opacity-50", "cursor-not-allowed");
+				} else {
+					fileInput.classList.remove("opacity-50", "cursor-not-allowed");
+				}
+			}
+
+			const docCount = uploadedDocsContainer
+				? uploadedDocsContainer.querySelectorAll(".qualification-row").length
+				: 0;
+
+			if (reviewBtn) {
+				if (docCount > 0) {
+					reviewBtn.disabled = false;
+					reviewBtn.classList.remove(
+						"opacity-50",
+						"cursor-not-allowed",
+						"pointer-events-none",
+					);
+				} else {
+					reviewBtn.disabled = true;
+					reviewBtn.classList.add(
+						"opacity-50",
+						"cursor-not-allowed",
+						"pointer-events-none",
+					);
+				}
+			}
+		}
+
+		function initQualificationObserver() {
+			const uploadedDocsContainer =
+				document.getElementById("uploaded-documents");
+			if (!uploadedDocsContainer) return;
+
+			const observer = new MutationObserver((mutations) => {
+				updateQualificationState();
+			});
+
+			observer.observe(uploadedDocsContainer, {
+				childList: true,
+				subtree: true,
+			});
+		}
+
+		document.addEventListener("DOMContentLoaded", () => {
+			updateQualificationState();
+			initQualificationObserver();
+		});
+
+		document.addEventListener("htmx:afterSettle", () => {
+			updateQualificationState();
+			initQualificationObserver();
+		});
+	</script>
+}
+
+templ Step3Qualifications(uploadedDocs []database.GetTutorUploadedQualificationsRow, qualificationsTypes []database.SubjectsQualificationType, maxFileSize int) {
+	@qualificationScript(len(uploadedDocs) > 0)
+	<div class="animate-in fade-in slide-in-from-right-4 duration-300">
+		<header class="mb-5 text-center">
+			<h2 class="text-xs font-black text-sky-500 uppercase tracking-widest mb-2">Step 3 of 4</h2>
+			<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight">Upload Qualifications</h1>
+		</header>
+		<div class="mb-5 bg-sky-50 dark:bg-sky-900/20 border border-sky-100 dark:border-sky-800 rounded-xl p-4 flex gap-3 text-left shadow-sm">
+			<div class="text-sky-500 mt-0.5"><i class="fas fa-lightbulb"></i></div>
+			<div>
+				<h4 class="text-[11px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-1">Pro Tip for Faster Approval</h4>
+				<p class="text-xs text-sky-600 dark:text-sky-300/90 leading-relaxed font-medium">
+					We highly recommend prioritising your <strong>Academic Transcript</strong>. It provides comprehensive proof of your subject competency and is typically verified much faster!
+				</p>
+			</div>
+		</div>
+		<section class="space-y-4">
+			<form
+				id="qualification-upload-form"
+				hx-post={ templ.URL("/tutor/apply/upload") }
+				hx-target="#uploaded-documents"
+				hx-swap="beforeend"
+				hx-encoding="multipart/form-data"
+				hx-on::after-request="if(event.detail.successful) { this.reset(); updateQualificationState(); }"
+				hx-on::config-request="event.detail.path += '?doc_type=' + event.target.querySelector('[name=doc_type]').value"
+				class="p-4 rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 flex flex-col gap-4 shadow-sm"
+			>
+				<div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+					<div class="w-full">
+						<label for="doc_type" class="block text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Document Type</label>
+						<select
+							id="doc_type"
+							name="doc_type"
+							required
+							aria-required="true"
+							onchange="updateQualificationState()"
+							class="select select-bordered w-fit capitalize focus:ring-2 focus:ring-sky-500"
+						>
+							<option value="" disabled selected>Select type...</option>
+							for idx := range qualificationsTypes {
+								<option value={ string(qualificationsTypes[idx]) }>{ string(qualificationsTypes[idx]) }</option>
+							}
+						</select>
+					</div>
+					<div class="w-full">
+						<label for="qualification_file" class="block text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Upload File</label>
+						<div class="flex items-center gap-2">
+							<input
+								id="qualification_file"
+								type="file"
+								name="qualification_file"
+								required
+								disabled
+								aria-required="true"
+								accept="application/pdf"
+								onchange={ templ.JSFuncCall("validateDoc", templ.JSExpression("this"), maxFileSize) }
+								class="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:font-bold file:bg-sky-50 file:text-sky-700 hover:cursor-pointer dark:file:bg-sky-900/30 dark:file:text-sky-300 w-full focus:outline-none focus:ring-2 focus:ring-sky-500/50 rounded-full disabled:opacity-50 disabled:cursor-not-allowed"
+							/>
+						</div>
+						<p class="text-[10px] text-slate-500 mt-1 font-medium" id="file-help-text">PDF only, up to 5MB (Uploads automatically upon selection)</p>
+					</div>
+				</div>
+			</form>
+			<div id="uploaded-documents" class="space-y-3">
+				if len(uploadedDocs) > 0 {
+					for idx := range uploadedDocs {
+						@QualificationRow(uploadedDocs[idx].FileID.String(), uploadedDocs[idx].FileName, string(uploadedDocs[idx].DocumentType), uploadedDocs[idx].Status, uploadedDocs[idx].RejectionReason.String)
+					}
+				}
+			</div>
+			<div class="pt-10 flex justify-between">
+				<button
+					type="button"
+					hx-get={ templ.URL("/tutor/apply/step2") }
+					hx-target="#content-area"
+					class="text-slate-500 font-bold hover:cursor-pointer"
+				>Back</button>
+				<button
+					id="review-app-btn"
+					type="button"
+					hx-get={ templ.URL("/tutor/apply/step4") }
+					hx-target="#content-area"
+					if len(uploadedDocs) == 0 {
+						disabled
+						class="bg-sky-600 text-white px-8 py-3 rounded-xl font-bold opacity-50 cursor-not-allowed pointer-events-none transition-all shadow-md"
+					} else {
+						class="bg-sky-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-sky-700 hover:cursor-pointer transition-all shadow-md"
+					}
+				>Review Application <i class="fas fa-arrow-right ml-2"></i></button>
+			</div>
+		</section>
+		<script>
+			function showClientToast(message, type) {
+				const container = document.getElementById("toast-container");
+				if (!container) return;
+
+				const isError = type === "error";
+				const bgClass = isError
+					? "bg-red-600 text-white"
+					: "bg-green-600 text-white";
+				const iconClass = isError ? "fa-exclamation-circle" : "fa-check-circle";
+
+				const toastHtml = `
+				<div role="status" aria-live="polite" class="pointer-events-auto w-full rounded-lg shadow-lg px-4 py-4 text-sm flex items-start gap-3 transition-all duration-300 animate-in fade-in slide-in-from-top-2 ${bgClass}" data-timeout="4000">
+					<span aria-hidden="true"><i class="fas ${iconClass}"></i></span>
+					<p class="flex-1">${message}</p>
+					<button type="button" class="text-lg leading-none opacity-70 hover:opacity-100 hover:cursor-pointer" aria-label="Dismiss notification" onclick="this.parentElement.remove()">×</button>
+				</div>
+			`;
+
+				container.insertAdjacentHTML("afterbegin", toastHtml);
+				const el = container.firstElementChild;
+				setTimeout(() => {
+					el.classList.add("opacity-0", "translate-x-4");
+					setTimeout(() => el.remove(), 300);
+				}, 4000);
+			}
+
+			function validateDoc(input, maxSize) {
+				const file = input.files[0];
+				if (!file) return;
+				const maxSizeMB = maxSize / 1024 / 1024;
+				if (file.type !== "application/pdf") {
+					showClientToast(
+						"Only PDF documents are supported for qualifications.",
+						"error",
+					);
+					input.value = "";
+				} else if (file.size > maxSize) {
+					showClientToast(
+						`File is too large. Maximum size is ${maxSizeMB}MB.`,
+						"error",
+					);
+					input.value = "";
+					return;
+				}
+
+				input.form.requestSubmit();
+			}
+		</script>
+	</div>
+}
+
+templ QualificationRow(fileID string, fileName string, docType string, status database.SubjectsVerificationStatus, reason string) {
+	<div
+		id={ "qual-" + fileID }
+		class={ "qualification-row flex flex-col p-4 animate-in fade-in rounded-xl border-2 transition-all duration-300 mb-3", 
+			templ.KV("bg-red-50 dark:bg-red-900/10 border-red-200 border-dashed", status == database.SubjectsVerificationStatusRejected),
+			templ.KV("bg-emerald-50 dark:bg-emerald-900/10 border-emerald-100", status != database.SubjectsVerificationStatusRejected) }
+	>
+		<div class="flex items-center justify-between">
+			<div class="flex items-center gap-4 truncate">
+				<div
+					class={ "h-10 w-10 shrink-0 rounded-full flex items-center justify-center",
+                        templ.KV("bg-red-100 text-red-600", status == database.SubjectsVerificationStatusRejected),
+                        templ.KV("bg-emerald-100 text-emerald-600", status != database.SubjectsVerificationStatusRejected) }
+				>
+					<i class={ templ.KV("fas fa-times-circle", status == database.SubjectsVerificationStatusRejected), templ.KV("fas fa-check-circle", status != database.SubjectsVerificationStatusRejected) }></i>
+				</div>
+				<div class="truncate">
+					<p class="text-sm font-bold text-slate-900 dark:text-slate-200 truncate">{ fileName }</p>
+					<p class="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-500 tracking-wider mt-0.5">{ docType }</p>
+				</div>
+			</div>
+			<div class="flex items-center gap-2 shrink-0 ml-4">
+				<a
+					href={ templ.URL("/media/view/" + fileID) }
+					target="_blank"
+					class="h-8 w-8 rounded-full bg-white dark:bg-slate-800 text-slate-500 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-900/30 flex items-center justify-center transition-colors shadow-sm cursor-pointer"
+					title="View Document"
+				>
+					<i class="fas fa-eye text-xs"></i>
+				</a>
+				<button
+					type="button"
+					title="Delete Document"
+					hx-delete={ string(templ.URL("/tutor/apply/qualification/" + fileID)) }
+					hx-target={ "#qual-" + fileID }
+					hx-swap="outerHTML"
+					class="h-8 w-8 rounded-full bg-white dark:bg-slate-800 text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 flex items-center justify-center transition-colors shadow-sm cursor-pointer"
+				>
+					<i class="fas fa-trash-alt text-xs"></i>
+				</button>
+			</div>
+		</div>
+		if status == database.SubjectsVerificationStatusRejected {
+			<div class="mt-3 p-3 bg-white dark:bg-slate-900/50 rounded-lg border border-red-100 dark:border-red-900/30 text-[11px] text-red-700 dark:text-red-400 font-medium animate-in slide-in-from-top-1">
+				<span class="font-black uppercase tracking-tighter mr-1">Feedback:</span> { reason }
+			</div>
+		}
+	</div>
+}
+
+templ Step4Review(currency string, profile database.GetTutorProfileRow, subjects []database.GetTutorSelectedVariantsRow, docs []database.GetTutorUploadedQualificationsRow) {
+	<div class="animate-in fade-in slide-in-from-right-4 duration-300">
+		<header class="mb-4 text-center">
+			<h2 class="text-xs font-black text-sky-500 uppercase tracking-widest mb-2">Step 4 of 4</h2>
+			<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight">Final Review</h1>
+			<p class="text-slate-500 mt-2 text-sm">Please review your application details below. You can submit when ready or go back to make changes.</p>
+		</header>
+		<div class="space-y-4 mb-5">
+			<section class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+				<div class="flex items-center justify-between mb-4">
+					<h3 class="text-sm font-black uppercase tracking-widest text-slate-400">Professional Profile</h3>
+					<button
+						type="button"
+						hx-get={ templ.URL("/tutor/apply/step1") }
+						hx-target="#content-area"
+						hx-push-url="true"
+						hx-swap="outerHTML"
+						class="btn text-xs font-bold text-sky-600 hover:text-sky-700"
+					>Edit</button>
+				</div>
+				<div class="space-y-3">
+					<div>
+						<p class="text-xs text-slate-500 uppercase font-bold mb-1">Hourly Rate</p>
+						<p class="text-sm font-black text-slate-900 dark:text-white">{ profile.HourlyRate } { currency }</p>
+					</div>
+					<div>
+						<p class="text-xs text-slate-500 uppercase font-bold mb-1">Bio</p>
+						<p class="text-sm text-slate-700 dark:text-slate-300 text-pretty wrap-break-word whitespace-pre-wrap">
+							{ profile.Bio.String }
+						</p>
+					</div>
+				</div>
+			</section>
+			<section class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+				<div class="flex items-center justify-between mb-4">
+					<h3 class="text-sm font-black uppercase tracking-widest text-slate-400">Selected Subjects</h3>
+					<button
+						type="button"
+						hx-get={ templ.URL("/tutor/apply/step2") }
+						hx-push-url="true"
+						hx-target="#content-area"
+						class="btn text-xs font-bold text-sky-600 hover:text-sky-700"
+					>Edit</button>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					for _, v := range subjects {
+						<div class="inline-flex items-center gap-2 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+							<div class="flex flex-col">
+								<span class="text-[10px] font-black leading-none">{ v.SubjectName }</span>
+								<span class="text-[8px] uppercase tracking-tighter opacity-70 text-sky-500">{ string(v.Level) }</span>
+							</div>
+						</div>
+					}
+				</div>
+			</section>
+			<section class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+				<div class="flex items-center justify-between mb-4">
+					<h3 class="text-sm font-black uppercase tracking-widest text-slate-400">Uploaded Documents</h3>
+					<button
+						type="button"
+						hx-get={ templ.URL("/tutor/apply/step3") }
+						hx-push-url="true"
+						hx-target="#content-area"
+						class="btn text-xs font-bold text-sky-600 hover:text-sky-700"
+					>Edit</button>
+				</div>
+				<div class="space-y-2">
+					for _, doc := range docs {
+						<div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700">
+							<div class="flex items-center gap-3 truncate">
+								<i class="fas fa-file-check text-emerald-500"></i>
+								<div class="truncate">
+									<p class="text-xs font-bold text-slate-900 dark:text-slate-200 truncate">{ doc.FileName }</p>
+									<p class="text-[9px] font-black uppercase text-slate-500 tracking-wider mt-0.5">{ string(doc.DocumentType) }</p>
+								</div>
+							</div>
+							<a
+								href={ templ.URL("/media/view/" + doc.FileID.String()) }
+								target="_blank"
+								class="text-xs font-bold text-sky-500 hover:text-sky-600 shrink-0 ml-2"
+							>
+								View
+							</a>
+						</div>
+					}
+				</div>
+			</section>
+		</div>
+		<div class="flex flex-col items-center gap-4">
+			<form
+				hx-post={ templ.URL("/tutor/apply/submit") }
+				class="w-full sm:w-auto"
+			>
+				<button
+					type="submit"
+					class="btn btn-primary w-full px-10 py-4"
+					hx-disabled-elt="this"
+				>
+					<span class="btn-label">
+						Submit <i class="fas fa-paper-plane"></i>
+					</span>
+					<span class="btn-loading">
+						<span class="loading loading-sm mr-2"></span> Processing...
+					</span>
+				</button>
+			</form>
+			<div class="w-full flex items-center gap-4 py-2">
+				<div class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></div>
+				<span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">OR</span>
+				<div class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></div>
+			</div>
+			<form
+				hx-get={ templ.URL("/tutor/apply/cancel") }
+				hx-target="#modal-area"
+			>
+				<button
+					type="submit"
+					class="btn btn-secondary text-red-500 hover:text-red-700 text-xs font-bold hover:cursor-pointer transition-colors"
+					hx-disabled-elt="this"
+				>
+					Cancel
+				</button>
+			</form>
+		</div>
+	</div>
+}
+
+templ ConfirmCancel() {
+	@cards.DeleteConfirmationCard("/tutor/apply/cancel", "application", "#content-area")
+}
+
+templ PendingReview(hasRejections bool, feedback string) {
+	<div class="flex flex-col items-center justify-center py-20 text-center space-y-6 animate-in fade-in duration-500">
+		if hasRejections {
+			<div class="w-24 h-24 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center text-red-600 border-4 border-white dark:border-slate-900 shadow-xl">
+				<i class="fas fa-exclamation-circle text-4xl"></i>
+			</div>
+			<div>
+				<h2 class="text-3xl font-black text-slate-900 dark:text-white">Action Required</h2>
+				<p class="text-slate-500 max-w-md mx-auto mt-2 italic text-sm">" { feedback } "</p>
+				<p class="text-slate-500 max-w-md mx-auto mt-4 text-sm">Please update your application based on the feedback above to continue.</p>
+			</div>
+			<button
+				hx-get={ templ.URL("/tutor/apply/step1") }
+				hx-target="#content-area"
+				class="btn bg-sky-600 text-white px-10 py-4 rounded-xl font-black uppercase hover:bg-sky-700 transition-all shadow-lg"
+			>Fix Application</button>
+		} else {
+			<div class="w-24 h-24 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center text-amber-600 animate-pulse">
+				<i class="fas fa-clock text-4xl"></i>
+			</div>
+			<div>
+				<h2 class="text-3xl font-black text-slate-900 dark:text-white">Application Pending</h2>
+				<p class="text-slate-500 max-w-md mx-auto mt-2">Our academic team is reviewing your qualifications. This usually takes 24-48 hours.</p>
+			</div>
+			<button
+				hx-get={ templ.URL("/tutor/apply/pending") }
+				hx-target="#content-area"
+				class="btn btn-ghost text-slate-400 font-bold"
+			>Refresh Status</button>
+		}
+	</div>
+}

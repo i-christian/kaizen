@@ -1,0 +1,132 @@
+package support
+
+import (
+	"fmt"
+	"net/url"
+	"qlikrasen/internal/database"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/frontend/pkg/hubshell"
+	"qlikrasen/frontend/pkg/cards"
+	"github.com/Rhymond/go-money"
+)
+
+type AssignmentFilter struct {
+	Search string
+	Status string
+}
+
+templ AssignmentSearch(filter AssignmentFilter) {
+	<form
+		hx-get={ templ.URL("/support/assignments") }
+		hx-target="#hub-content"
+		hx-trigger="change, input changed delay:300ms"
+		hx-push-url="true"
+		class="flex items-center gap-2 w-full sm:w-auto"
+	>
+		<div class="flex-1 sm:flex-none">
+			@cards.SearchCard(
+				"/support/assignments",
+				"#hub-content",
+				filter.Search,
+				"Search student, title...",
+			)
+		</div>
+		<select
+			name="status"
+			class="w-fit select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs capitalize hover:cursor-pointer transition-all duration-200 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+		>
+			<option value="">All Statuses</option>
+			<option value="open" selected?={ filter.Status == string(database.AssignmentsRequestStatusOpen) }>Open</option>
+			<option value="claimed" selected?={ filter.Status == string(database.AssignmentsRequestStatusClaimed) }>Claimed</option>
+			<option value="awaiting_payment" selected?={ filter.Status == string(database.AssignmentsRequestStatusAwaitingPayment) }>Awaiting Payment</option>
+			<option value="submitted" selected?={ filter.Status == string(database.AssignmentsRequestStatusSubmitted) }>Submitted</option>
+			<option value="completed" selected?={ filter.Status == string(database.AssignmentsRequestStatusCompleted) }>Completed</option>
+			<option value="disputed" selected?={ filter.Status == string(database.AssignmentsRequestStatusDisputed) }>Disputed</option>
+			<option value="settled" selected?={ filter.Status == string(database.AssignmentsRequestStatusSettled) }>Settled</option>
+			<option value="expired" selected?={ filter.Status == string(database.AssignmentsRequestStatusExpired) }>Expired</option>
+		</select>
+	</form>
+}
+
+templ AssignmentsTable(assignments []database.ListAssignmentsForSupportRow, nextCursor string, filter AssignmentFilter) {
+	<div class="space-y-4 relative">
+		if len(assignments) == 0 {
+			@hubshell.HubEmptyState("No Assignments Found", "No assignments match your current filters.", "", "")
+		} else {
+			<div class="overflow-x-auto rounded-xl border dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
+				<table class="min-w-full divide-y dark:divide-slate-700 text-xs">
+					<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10">
+						<tr>
+							<th class="px-3 py-2 text-left font-black uppercase tracking-tighter text-slate-500">Details</th>
+							<th class="px-3 py-2 text-left font-black uppercase tracking-tighter text-slate-500">Student & Tutor</th>
+							<th class="px-3 py-2 text-right font-black uppercase tracking-tighter text-slate-500">Price</th>
+							<th class="px-3 py-2 text-center font-black uppercase tracking-tighter text-slate-500">Status</th>
+							<th class="px-3 py-2 text-right font-black uppercase tracking-tighter text-slate-500">Due Date</th>
+						</tr>
+					</thead>
+					<tbody id="assignments-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+						@AssignmentsRows(assignments, nextCursor, filter)
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}
+
+templ AssignmentsRows(assignments []database.ListAssignmentsForSupportRow, nextCursor string, filter AssignmentFilter) {
+	for i, a := range assignments {
+		<tr
+			class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+			if i == len(assignments)-1 && nextCursor != "" {
+				hx-trigger="revealed"
+				hx-get={ fmt.Sprintf("/support/assignments?cursor=%s&search=%s&status=%s", nextCursor, url.QueryEscape(filter.Search), filter.Status) }
+				hx-swap="afterend"
+			}
+		>
+			<td class="px-3 py-2">
+				<div class="font-bold text-slate-900 dark:text-slate-100">{ a.Title }</div>
+			</td>
+			<td class="px-3 py-2">
+				<div class="font-medium text-slate-700 dark:text-slate-300">
+					<span class="text-[10px] uppercase font-bold text-slate-400 mr-1">S:</span> { a.StudentName }
+				</div>
+				<div class="font-medium text-slate-600 dark:text-slate-400 mt-0.5">
+					<span class="text-[10px] uppercase font-bold text-slate-400 mr-1">T:</span> { a.TutorName }
+				</div>
+			</td>
+			<td class="px-3 py-2 text-right">
+				if a.Price.Valid {
+					<div class="font-black text-emerald-600 dark:text-emerald-400">{ stringutil.FormatMoney(a.Price.String, money.MWK) }</div>
+				} else {
+					<span class="text-slate-400 text-[10px] italic">TBD</span>
+				}
+			</td>
+			<td class="px-3 py-2 text-center">
+				<span class={ "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide", getAssignmentStatusStyle(a.Status) }>
+					{ stringutil.HumaniseWord(string(a.Status)) }
+				</span>
+			</td>
+			<td class="px-3 py-2 text-right">
+				<div class="font-bold text-slate-800 dark:text-slate-200">{ a.DueDate.Format("02 Jan 06") }</div>
+				<div class="text-[9px] text-slate-400 font-mono mt-0.5">{ a.DueDate.Format("15:04 MST") }</div>
+			</td>
+		</tr>
+	}
+}
+
+func getAssignmentStatusStyle(status database.AssignmentsRequestStatus) string {
+	switch status {
+	case database.AssignmentsRequestStatusDraft, database.AssignmentsRequestStatusOpen:
+		return "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300"
+	case database.AssignmentsRequestStatusClaimed, database.AssignmentsRequestStatusAwaitingPayment:
+		return "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+	case database.AssignmentsRequestStatusSubmitted, database.AssignmentsRequestStatusCompleted:
+		return "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+	case database.AssignmentsRequestStatusDisputed:
+		return "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300"
+	case database.AssignmentsRequestStatusSettled, database.AssignmentsRequestStatusCancelled, database.AssignmentsRequestStatusExpired:
+		return "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
+	default:
+		return "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
+	}
+}

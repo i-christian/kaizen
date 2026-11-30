@@ -1,0 +1,64 @@
+{{define "subject"}}Welcome to {{.AppName}} - Please Verify Your Email{{end}}
+
+{{define "plainBody"}}
+Hi {{.FirstName}},
+
+Welcome to {{.AppName}}! We're excited to have you on board.
+
+Before you get started, please verify your email address by visiting the link below:
+{{.VerifyLink}}
+
+Once verified, you'll have full access to your account. This link will expire in {{.ExpiresIn}}. If you didn't request this, you can safely ignore this email.
+
+Thanks,
+The {{.AppName}} Team
+
+© {{.Year}} {{.AppName}}. All rights reserved.
+{{end}}
+
+{{define "htmlBody"}}
+<!doctype html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <title>Verify Your Email</title>
+</head>
+<body style="background-color: #f6f9fc; font-family: sans-serif; font-size: 14px; margin: 0; padding: 0;">
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="width: 100%; background-color: #f6f9fc;">
+        <tr>
+            <td>&nbsp;</td>
+            <td style="display: block; max-width: 580px; padding: 10px; width: 580px; margin: 0 auto;">
+                <div style="box-sizing: border-box; display: block; margin: 0 auto; max-width: 580px; padding: 10px;">
+                    <table role="presentation" style="background: #ffffff; border-radius: 8px; width: 100%;">
+                        <tr>
+                            <td style="padding: 20px;">
+                                <p style="font-size: 18px; font-weight: bold; margin-bottom: 15px;">Welcome to {{.AppName}}! </p>
+                                <p>Hi {{.FirstName}},</p>
+                                <p>Thanks for signing up. We're thrilled to have you! To finalize your account and ensure your security, please confirm your email address.</p>
+                                <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="width: 100%; margin: 25px 0;">
+                                    <tr>
+                                        <td align="left">
+                                            <a href="{{.VerifyLink}}" target="_blank" style="border-radius: 5px; box-sizing: border-box; cursor: pointer; display: inline-block; font-size: 14px; font-weight: bold; padding: 12px 25px; text-decoration: none; background-color: #10b981; color: #ffffff;">Verify Email Address</a>
+                                        </td>
+                                    </tr>
+                                </table>
+                                <p>If you didn't create an account with us, you can safely ignore this email.</p>
+                                <p style="margin-top: 25px;">Welcome aboard,<br>The {{.AppName}} Team</p>
+                            </td>
+                        </tr>
+                    </table>
+                    <div style="clear: both; margin-top: 10px; text-align: center; width: 100%;">
+                        <p>This link will expire in {{.ExpiresIn}}.</p>
+                        <p style="color: #999999; font-size: 12px;">
+                            &copy; {{.Year}} {{.AppName}}. All rights reserved.
+                        </p>
+                    </div>
+                </div>
+            </td>
+            <td>&nbsp;</td>
+        </tr>
+    </table>
+</body>
+</html>
+{{end}}

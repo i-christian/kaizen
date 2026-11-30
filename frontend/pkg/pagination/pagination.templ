@@ -1,0 +1,125 @@
+package pagination
+
+import (
+	"fmt"
+	"strconv"
+)
+
+// LoadMoreButton renders a reusable HTMX "Load More" button for cursor-based pagination.
+// The caller should wrap this in an element matching the 'target' to ensure it is properly swapped out.
+templ LoadMoreButton(url string, target string) {
+	<button
+		hx-get={ url }
+		hx-trigger="click"
+		hx-swap="outerHTML"
+		hx-target={ target }
+		hx-disabled-elt="this"
+		class="btn gap-2 px-4 py-2 text-sm font-semibold text-sky-600 bg-sky-50 dark:bg-slate-800 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-slate-700 rounded-full transition-colors cursor-pointer"
+	>
+		<span class="btn-label">
+			Load More <i class="fas fa-arrow-down"></i>
+		</span>
+		<span class="btn-loading">
+			<span class="loading loading-sm mr-2">Loading...</span>
+		</span>
+	</button>
+}
+
+func startEndPages(currentPage, totalPages int) (int, int) {
+	startPage := max(1, currentPage-1)
+	endPage := min(totalPages, currentPage+1)
+
+	if currentPage == 1 {
+		endPage = min(totalPages, currentPage+2)
+	}
+	if currentPage == totalPages {
+		startPage = max(1, currentPage-2)
+	}
+
+	return startPage, endPage
+}
+
+templ PaginationControls(totalPages, currentPage int, baseURL, target string) {
+	{{ startPage, endPage := startEndPages(currentPage, totalPages) }}
+	<nav class="mt-3 flex justify-center" aria-label="Pagination">
+		<ul class="inline-flex items-center gap-1 rounded-lg border bg-white p-1 shadow-sm dark:bg-slate-900 dark:border-slate-700">
+			<!-- Previous -->
+			<li>
+				if currentPage > 1 {
+					<a
+						href={ templ.URL(fmt.Sprintf("%s&page=%d", baseURL, currentPage-1)) }
+						hx-get={ templ.URL(fmt.Sprintf("%s&page=%d", baseURL, currentPage-1)) }
+						hx-target={ target }
+						hx-push-url="true"
+						class="pagination-btn"
+						title="Previous"
+					>
+						<i class="fas fa-chevron-left"></i>
+					</a>
+				} else {
+					<span class="pagination-btn disabled">
+						<i class="fas fa-chevron-left"></i>
+					</span>
+				}
+			</li>
+			if totalPages > 1 && currentPage > 2 {
+				@renderPageLink(1, currentPage, baseURL, target)
+			}
+			if currentPage > 3 {
+				<li><span class="px-2 text-slate-400">…</span></li>
+			}
+			for i := startPage; i <= endPage; i++ {
+				@renderPageLink(i, currentPage, baseURL, target)
+			}
+			if currentPage < totalPages-2 {
+				<li><span class="px-2 text-slate-400">…</span></li>
+			}
+			if totalPages > 1 && currentPage < totalPages-1 {
+				@renderPageLink(totalPages, currentPage, baseURL, target)
+			}
+			<li>
+				if currentPage < totalPages {
+					<a
+						href={ templ.URL(fmt.Sprintf("%s&page=%d", baseURL, currentPage+1)) }
+						hx-get={ templ.URL(fmt.Sprintf("%s&page=%d", baseURL, currentPage+1)) }
+						hx-target={ target }
+						hx-push-url="true"
+						class="pagination-btn"
+						title="Next"
+					>
+						<i class="fas fa-chevron-right"></i>
+					</a>
+				} else {
+					<span class="pagination-btn disabled">
+						<i class="fas fa-chevron-right"></i>
+					</span>
+				}
+			</li>
+		</ul>
+	</nav>
+}
+
+templ renderPageLink(page, currentPage int, baseURL, target string) {
+	if page == currentPage {
+		<li>
+			<span
+				aria-current="page"
+				class="pagination-btn active"
+			>
+				{ strconv.Itoa(page) }
+			</span>
+		</li>
+	} else {
+		<li>
+			<a
+				href={ templ.URL(fmt.Sprintf("%s&page=%d", baseURL, page)) }
+				hx-get={ templ.URL(fmt.Sprintf("%s&page=%d", baseURL, page)) }
+				hx-target={ target }
+				hx-push-url="true"
+				class="pagination-btn"
+			>
+				{ strconv.Itoa(page) }
+			</a>
+		</li>
+	}
+}

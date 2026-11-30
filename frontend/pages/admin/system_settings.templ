@@ -1,0 +1,202 @@
+package admin
+
+import "qlikrasen/internal/database"
+import "fmt"
+import "qlikrasen/internal/pkg/stringutil"
+import "github.com/Rhymond/go-money"
+import "qlikrasen/internal/pkg/form"
+import "qlikrasen/frontend/pkg/cards"
+import "qlikrasen/internal/pkg/timeutil"
+
+templ SettingsForm(tz string, settings database.GetSystemSettingsRow) {
+	<div
+		id="settings-form-container"
+		class="animate-in fade-in slide-in-from-bottom-2 duration-300"
+	>
+		<form
+			hx-post={ templ.URL("/admin/settings/confirm") }
+			hx-target="#modal-area"
+			class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden"
+		>
+			<input type="hidden" name="version" value={ fmt.Sprintf("%d", settings.Version) }/>
+			<div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-700/50">
+				<div class="p-2.5 space-y-2.5">
+					<h3 class="text-[10px] font-black uppercase tracking-widest text-sky-600 flex items-center gap-2 mb-4">
+						<i class="fas fa-percent"></i> Platform Rules
+					</h3>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Platform Service Fee</label>
+						<div class="relative">
+							<input type="number" name="platform_fee" step="0.01" value={ fmt.Sprintf("%.2f", stringutil.ConvertToPercentage(settings.PlatformFee)) } class="w-full pl-3 pr-8 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+							<span class="absolute right-3 top-2 text-slate-400 font-bold text-sm">%</span>
+						</div>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Escrow Clearance</label>
+						<div class="relative">
+							<input type="number" name="escrow_days" min="0" step="1" value={ fmt.Sprintf("%d", settings.EscrowDays) } class="w-full pl-3 pr-12 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+							<span class="absolute right-3 top-2 text-slate-400 font-bold text-xs uppercase">Days</span>
+						</div>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Platform Currency</label>
+						<input type="text" name="currency" maxlength="3" value={ settings.Currency } placeholder="MWK" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 uppercase font-mono text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Official Exchange Rate (USD to MWK)</label>
+						<div class="relative flex items-center">
+							<input type="number" name="exchange_rate_usd_mwk" step="0.0001" value={ settings.ExchangeRateUsdMwk } class="w-full pl-3 pr-14 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+							<span class="absolute right-3 text-slate-400 font-bold text-[10px] bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded uppercase">{ money.MWK }</span>
+						</div>
+					</div>
+				</div>
+				<div class="p-2.5 space-y-2.5">
+					<h3 class="text-[10px] font-black uppercase tracking-widest text-emerald-600 flex items-center gap-2 mb-4">
+						<i class="fas fa-tags"></i> Pricing & Cycles
+					</h3>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Assignment Base Price</label>
+						<div class="relative flex items-center">
+							<span class="absolute left-3 text-slate-400 font-bold text-[10px] bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded uppercase">{ settings.Currency }</span>
+							<input type="number" name="assignment_base_price" step="0.01" value={ settings.AssignmentBasePrice } class="w-full pl-14 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+						</div>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Min. Group Class Price</label>
+						<div class="relative flex items-center">
+							<span class="absolute left-3 text-slate-400 font-bold text-[10px] bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded uppercase">{ settings.Currency }</span>
+							<input type="number" name="min_group_class_price" step="0.01" value={ settings.MinGroupClassPrice } class="w-full pl-14 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+						</div>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Group Class Billing Cycle</label>
+						<select name="billing_cycle" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none appearance-none">
+							<option value="1 week" selected?={ settings.BillingCycle == "7 days" || settings.BillingCycle == "1 week" }>Weekly</option>
+							<option value="14 days" selected?={ settings.BillingCycle == "14 days" || settings.BillingCycle == "2 weeks" }>Bi-Weekly (14 Days)</option>
+							<option value="1 month" selected?={ settings.BillingCycle == "1 mon" || settings.BillingCycle == "1 month" }>Monthly (1 Calendar Month)</option>
+							<option value="3 months" selected?={ settings.BillingCycle == "3 mons" || settings.BillingCycle == "3 months" }>Quarterly (3 Months)</option>
+						</select>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Dispute Window</label>
+						<select name="dispute_window" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none appearance-none">
+							<option value="1 month" selected?={ settings.DisputeWindow == "1 mon" || settings.DisputeWindow == "1 month" }>1 Month</option>
+							<option value="2 months" selected?={ settings.DisputeWindow == "2 mons" || settings.DisputeWindow == "2 months" }>2 Months</option>
+							<option value="3 months" selected?={ settings.DisputeWindow == "3 mons" || settings.DisputeWindow == "3 months" }>3 Months</option>
+							<option value="6 months" selected?={ settings.DisputeWindow == "6 mons" || settings.DisputeWindow == "6 months" }>6 Months</option>
+						</select>
+					</div>
+				</div>
+				<div class="p-2.5 space-y-2.5">
+					<h3 class="text-[10px] font-black uppercase tracking-widest text-indigo-600 flex items-center gap-2 mb-4">
+						<i class="fas fa-users"></i> Capacities & Limits
+					</h3>
+					<div class="space-y-1.5 pt-4 border-t border-slate-100 dark:border-slate-700/50">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Authentication</label>
+						<div class="flex items-center mt-1">
+							<input
+								type="checkbox"
+								name="social_login_enabled"
+								id="social_login_enabled"
+								value="true"
+								class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+								checked?={ settings.SocialLoginEnabled }
+							/>
+							<label for="social_login_enabled" class="ml-2 text-sm text-slate-600 dark:text-slate-400 cursor-pointer">
+								Google Auth
+							</label>
+						</div>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Live Conference Limit</label>
+						<div class="relative">
+							<input type="number" name="max_video_conference_capacity" min="1" step="1" value={ fmt.Sprintf("%d", settings.MaxVideoConferenceCapacity) } class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+						</div>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Group Class Student Limit</label>
+						<div class="relative">
+							<input type="number" name="max_group_class_capacity" min="1" step="1" value={ fmt.Sprintf("%d", settings.MaxGroupClassCapacity) } class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+						</div>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Max Subjects Per Tutor</label>
+						<div class="relative">
+							<input type="number" name="max_tutor_subjects" min="1" step="1" value={ fmt.Sprintf("%d", settings.MaxTutorSubjects) } class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+						</div>
+					</div>
+					<div class="space-y-1.5">
+						<label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Max Active Gigs Per Tutor</label>
+						<div class="relative">
+							<input type="number" name="max_active_gigs" min="1" step="1" value={ fmt.Sprintf("%d", settings.MaxActiveGigs) } class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm focus:ring-2 focus:ring-sky-500 outline-none"/>
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="px-5 py-3 border-t border-slate-100 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
+				<p class="text-[10px] text-slate-400 font-medium">Last updated: { timeutil.FormatToUserTimezone(settings.UpdatedAt, tz, "Jan 02, 2006 at 15:04") }</p>
+				<button
+					type="submit"
+					class="btn bg-sky-600 hover:bg-sky-700 text-white shadow-sm px-4 py-2 rounded-lg text-xs font-black transition-all"
+					hx-disabled-elt="this"
+				>
+					<span class="btn-label"><i class="fas fa-save mr-1.5"></i> Save</span>
+					<span
+						class="btn-loading"
+					><span class="loading loading-sm mr-2"></span>Saving...</span>
+				</button>
+			</div>
+		</form>
+	</div>
+}
+
+templ SettingsConfirmationModal(f *form.Form) {
+	@cards.ModalWrapper("settings-confirmation-modal", "Confirm Platform Settings Update") {
+		<form
+			hx-put={ templ.URL("/admin/settings") }
+			hx-target="#settings-form-container"
+			hx-swap="outerHTML"
+			hx-on::after-request="document.getElementById('settings-confirmation-modal').remove()"
+			class="p-2 space-y-2"
+		>
+			<div class="rounded-lg bg-amber-50 dark:bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 space-y-2">
+				<div class="flex items-center font-bold">
+					<i class="fas fa-exclamation-triangle mr-2 text-amber-600"></i>
+					Global Operational Impact Warning
+				</div>
+				<p class="text-xs leading-relaxed font-medium">
+					You are about to modify platform-wide rules, service fees, or pricing constraints. These changes will immediately affect active transactions, escrow calculations, and platform limits for all tutors and students.
+				</p>
+			</div>
+			<input type="hidden" name="version" value={ f.Get("version") }/>
+			<input type="hidden" name="platform_fee" value={ f.Get("platform_fee") }/>
+			<input type="hidden" name="escrow_days" value={ f.Get("escrow_days") }/>
+			<input type="hidden" name="billing_cycle" value={ f.Get("billing_cycle") }/>
+			<input type="hidden" name="dispute_window" value={ f.Get("dispute_window") }/>
+			<input type="hidden" name="min_group_class_price" value={ f.Get("min_group_class_price") }/>
+			<input type="hidden" name="assignment_base_price" value={ f.Get("assignment_base_price") }/>
+			<input type="hidden" name="max_video_conference_capacity" value={ f.Get("max_video_conference_capacity") }/>
+			<input type="hidden" name="max_group_class_capacity" value={ f.Get("max_group_class_capacity") }/>
+			<input type="hidden" name="max_tutor_subjects" value={ f.Get("max_tutor_subjects") }/>
+			<input type="hidden" name="max_active_gigs" value={ f.Get("max_active_gigs") }/>
+			<input type="hidden" name="currency" value={ f.Get("currency") }/>
+			<input type="hidden" name="exchange_rate_usd_mwk" value={ f.Get("exchange_rate_usd_mwk") }/>
+			<input type="hidden" name="social_login_enabled" value={ f.Get("social_login_enabled") }/>
+			<div class="space-y-2 pt-2">
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500">
+					Type <span class="text-sky-600 font-mono">CONFIRM</span> to authorize changes
+				</label>
+				<input
+					type="text"
+					name="confirmation_code"
+					required
+					placeholder="CONFIRM"
+					pattern="CONFIRM"
+					class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-mono uppercase focus:ring-2 focus:ring-sky-500 outline-none"
+					autofocus
+				/>
+			</div>
+			@cards.ModalFormFooter("Authorise & Save", "Applying...")
+		</form>
+	}
+}

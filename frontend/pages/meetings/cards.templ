@@ -1,0 +1,110 @@
+package meetings
+
+templ ActionModal(modalID, title, message, confirmLabel, variant string, onConfirm templ.ComponentScript) {
+	<dialog
+		id={ modalID }
+		class="fixed inset-0 m-auto p-0 rounded-2xl shadow-2xl w-full max-w-sm border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 backdrop:bg-slate-900/30 dark:backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm open:animate-in open:fade-in open:zoom-in-95 transition-all"
+	>
+		<div class="overflow-hidden flex flex-col">
+			<div class="p-3 text-center">
+				<div
+					class={ "w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-inner ", 
+					templ.KV("bg-red-50 dark:bg-red-500/10 text-red-500 border border-red-200 dark:border-red-500/20", variant == "danger"),
+					templ.KV("bg-sky-50 dark:bg-sky-500/10 text-sky-500 dark:text-sky-400 border border-sky-200 dark:border-sky-500/20", variant == "info") }
+				>
+					if variant == "danger" {
+						<i class="fas fa-exclamation-triangle text-xl"></i>
+					} else {
+						<i class="fas fa-question-circle text-xl"></i>
+					}
+				</div>
+				<h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">{ title }</h3>
+				<p class="text-sm text-slate-600 dark:text-slate-400 text-pretty wrap-break-word whitespace-pre-wrap">
+					{ message }
+				</p>
+			</div>
+			<div class="flex border-t border-slate-200 dark:border-white/5 p-2 gap-2 bg-slate-50 dark:bg-slate-950/30">
+				<button
+					type="button"
+					onclick="this.closest('dialog').close(); document.body.style.overflow = '';"
+					class="btn btn-ghost text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 flex-1 text-sm font-medium py-2.5 rounded-xl"
+				>
+					Cancel
+				</button>
+				<button
+					type="button"
+					onclick={ onConfirm }
+					class={ "btn flex-1 text-sm font-medium py-2.5 rounded-xl shadow-lg transition-all ",
+						templ.KV("bg-red-600 hover:bg-red-500 text-white shadow-red-500/20", variant == "danger"),
+						templ.KV("bg-sky-600 hover:bg-sky-500 text-white shadow-sky-500/20", variant == "info") }
+				>
+					{ confirmLabel }
+				</button>
+			</div>
+		</div>
+	</dialog>
+}
+
+templ BroadcastModal(modalID string) {
+	<dialog
+		id={ modalID }
+		class="fixed inset-0 m-auto p-0 rounded-2xl shadow-md w-full max-w-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 backdrop:bg-slate-900/30 dark:backdrop:bg-slate-950/80 backdrop:backdrop-blur-sm open:animate-in open:fade-in open:zoom-in-95 transition-all"
+	>
+		<div class="overflow-auto scrollbar-thin scrollbar-thumb-sky-700 scrollbar-track-sky-100 flex flex-col">
+			<div class="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-white/10 p-4 flex items-center gap-3">
+				<div class="w-8 h-8 rounded-full bg-sky-50 dark:bg-sky-500/10 flex items-center justify-center text-sky-500 dark:text-sky-400 border border-sky-100 dark:border-sky-500/20">
+					<i class="fas fa-bullhorn text-xs"></i>
+				</div>
+				<h3 class="text-base font-bold text-slate-900 dark:text-white tracking-wide">Room Broadcast</h3>
+			</div>
+			<div class="p-5 bg-white dark:bg-slate-950/30">
+				<label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Message</label>
+				<textarea
+					id="broadcast-message-input"
+					rows="3"
+					placeholder="Type your announcement here... It will appear on everyone's screen."
+					class="w-full p-4 rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-black/40 text-slate-900 dark:text-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none transition-all resize-none text-sm shadow-inner placeholder:text-slate-400 dark:placeholder:text-slate-600"
+				></textarea>
+			</div>
+			<div class="flex border-t border-slate-200 dark:border-white/5 p-2 gap-2 bg-slate-50 dark:bg-slate-950/50">
+				<button
+					type="button"
+					onclick="this.closest('dialog').close(); document.body.style.overflow = '';"
+					class="btn btn-ghost text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 flex-1 text-sm font-medium py-2.5 rounded-xl"
+				>
+					Cancel
+				</button>
+				<button
+					type="button"
+					id="send-broadcast-btn"
+					class="btn btn-primary flex-1 text-sm font-medium py-2.5 rounded-xl shadow-lg shadow-sky-500/20 transition-all"
+				>
+					Send
+				</button>
+			</div>
+		</div>
+	</dialog>
+}
+
+templ NotificationModal(modalID string) {
+	<dialog
+		id={ modalID }
+		class="fixed top-8 left-1/2 -translate-x-1/2 m-auto p-0 rounded-xl shadow-2xl shadow-sky-500/10 w-max max-w-[90vw] sm:max-w-md border border-slate-200 dark:border-white/10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl open:animate-in open:slide-in-from-top-8 open:fade-in transition-all z-50"
+	>
+		<div class="p-4 flex items-center gap-4">
+			<div class="w-10 h-10 rounded-full bg-sky-50 dark:bg-sky-500/10 flex shrink-0 items-center justify-center text-sky-500 dark:text-sky-400 border border-sky-100 dark:border-sky-500/20">
+				<i class="fas fa-bell text-sm animate-pulse"></i>
+			</div>
+			<div class="flex-1 pr-2">
+				<p class="text-[10px] uppercase tracking-widest text-sky-500 dark:text-sky-400 font-bold mb-0.5">Announcement</p>
+				<p id="notification-text" class="text-sm font-medium text-slate-900 dark:text-white leading-snug break-words"></p>
+			</div>
+			<button
+				onclick="this.closest('dialog').close();"
+				class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all border border-transparent dark:hover:border-white/10"
+			>
+				<i class="fas fa-times text-xs"></i>
+			</button>
+		</div>
+	</dialog>
+}

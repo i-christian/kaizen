@@ -1,0 +1,167 @@
+package hubshell
+
+import "net/http"
+
+type HubTab struct {
+	Label string
+	Key   string
+	Icon  string
+}
+
+type HubConfig struct {
+	BaseURL          string
+	Key              string
+	Title            string
+	Description      string
+	ActionLabel      string
+	ActionURL        string
+	ActionTrigger    string
+	ActionPushURL    bool
+	ActionDisabled   bool
+	ActionIsAnchor   bool
+	ActionTooltip    string
+	SecondaryActions templ.Component
+	Guide            templ.Component
+	Content          templ.Component
+}
+
+templ HubShell(r *http.Request, config HubConfig, tabs []HubTab) {
+	if r != nil && r.Header.Get("HX-Request") == "true" && r.Header.Get("HX-Target") == "hub-content" {
+		if config.Content == nil {
+			@HubEmptyState("No Data", "This section is currently empty or under construction.", "", "")
+		} else {
+			@config.Content
+		}
+		@HubHeader(config, true)
+		@HubNav(config, tabs, true)
+	} else {
+		<div class="flex flex-col p-4 space-y-3 animate-in fade-in h-full">
+			@HubHeader(config, false)
+			<div class="border-b border-slate-200 dark:border-slate-700/80">
+				@HubNav(config, tabs, false)
+			</div>
+			<main id="hub-content" class="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-sky-700 scrollbar-track-sky-100 min-h-0 pt-2">
+				if config.Content == nil {
+					@HubEmptyState("No Data", "This section is currently empty or under construction.", "", "")
+				} else {
+					@config.Content
+				}
+			</main>
+			<div id="modal-container"></div>
+		</div>
+	}
+}
+
+templ HubHeader(config HubConfig, isOOB bool) {
+	<header
+		id="hub-header"
+		if isOOB {
+			hx-swap-oob="true"
+		}
+		class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+	>
+		<div class="min-w-0 flex-1">
+			<div class="flex items-center gap-3">
+				<h1 class="truncate text-xl sm:text-xl font-black tracking-tight text-slate-900 dark:text-white">
+					{ config.Title }
+				</h1>
+				if config.Guide != nil {
+					@config.Guide
+				}
+			</div>
+			if config.Description != "" {
+				<p class="hidden lg:block mt-1 truncate text-sm text-slate-500 dark:text-slate-400">
+					{ config.Description }
+				</p>
+			}
+		</div>
+		<div class="flex shrink-0 items-center gap-2">
+			if config.SecondaryActions != nil {
+				@config.SecondaryActions
+			}
+			if config.ActionLabel != "" {
+				if config.ActionIsAnchor {
+					<a
+						href={ config.ActionURL }
+						class="btn inline-flex h-9 items-center justify-center gap-2 rounded-md bg-sky-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed"
+						title={ config.ActionTooltip }
+					>
+						<span class="truncate">{ config.ActionLabel }</span>
+						<i class="fas fa-chevron-right text-xs"></i>
+					</a>
+				} else {
+					<button
+						hx-get={ config.ActionURL }
+						hx-target={ config.ActionTrigger }
+						hx-push-url={ config.ActionPushURL }
+						if config.ActionDisabled {
+							disabled
+							title={ config.ActionTooltip }
+						}
+						class="btn inline-flex h-9 items-center justify-center gap-2 rounded-md bg-sky-600 px-4 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed"
+					>
+						<span class="truncate">{ config.ActionLabel }</span>
+						<i class="fas fa-chevron-right text-xs"></i>
+					</button>
+				}
+			}
+		</div>
+	</header>
+}
+
+templ HubNav(config HubConfig, tabs []HubTab, isOOB bool) {
+	<nav
+		id="hub-tabs"
+		if isOOB {
+			hx-swap-oob="true"
+		}
+		class="-mb-px flex space-x-5 overflow-x-auto custom-scrollbar"
+		aria-label="Tabs"
+	>
+		for idx := range tabs {
+			@HubTabLink(tabs[idx], config.BaseURL, config.Key)
+		}
+	</nav>
+}
+
+templ HubTabLink(tab HubTab, baseURL, currentKey string) {
+	<a
+		href={ templ.URL(baseURL + "/" + tab.Key) }
+		hx-get={ baseURL + "/" + tab.Key }
+		hx-target="#hub-content"
+		hx-push-url="true"
+		title={ tab.Label }
+		class={ templ.Classes(
+			"group flex shrink-0 items-center gap-2 border-b-2 py-3 px-1 text-sm font-bold transition-colors cursor-pointer",
+			templ.KV("border-sky-600 text-sky-600 dark:text-sky-400", tab.Key == currentKey),
+			templ.KV("border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-300", tab.Key != currentKey),
+		) }
+	>
+		<i
+			class={ tab.Icon, templ.KV("text-sky-600 dark:text-sky-400", tab.Key == currentKey), templ.KV("text-slate-400 group-hover:text-slate-500", tab.Key != currentKey) }
+		></i>
+		<span class="hidden sm:inline">
+			{ tab.Label }
+		</span>
+	</a>
+}
+
+templ HubEmptyState(title, subtitle, link, linkText string) {
+	<div class="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-8 text-center dark:border-slate-700/60 dark:bg-slate-800/20">
+		<div class="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-emerald-500 shadow-sm ring-1 ring-slate-100 dark:bg-slate-800 dark:ring-slate-700">
+			<i class="fas fa-layer-group text-lg"></i>
+		</div>
+		<h3 class="text-base font-bold text-slate-900 dark:text-white">{ title }</h3>
+		<p class="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">{ subtitle }</p>
+		if link != "" {
+			<a
+				href={ templ.URL(link) }
+				hx-get={ link }
+				hx-target="#content-area"
+				class="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 transition-colors hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300"
+			>
+				{ linkText } <i class="fas fa-arrow-right text-xs"></i>
+			</a>
+		}
+	</div>
+}

@@ -1,0 +1,32 @@
+package auth
+
+templ LogoutConfirmHandler() {
+	<div
+		id="logout-modal"
+		class="fixed inset-0 z-12 flex items-center justify-center backdrop-blur-sm backdrop-brightness-50 p-4 animate-in fade-in duration-300"
+	>
+		<div class="bg-slate-300 dark:bg-slate-950 rounded-md shadow-md p-6">
+			<h2 class="text-center text-lg font-semibold mb-4">Confirm Logout</h2>
+			<p class="text-sm mb-4">Are you sure you want to log out?</p>
+			<div class="flex justify-end gap-4">
+				<button
+					type="button"
+					onclick="this.closest('#logout-modal').remove()"
+					class="btn btn-ghost flex-1"
+				>Cancel</button>
+				<form
+					action={ templ.URL("/logout") }
+					method="POST"
+				>
+					<button
+						onclick="localStorage.clear()"
+						type="submit"
+						class="btn btn-outline-danger"
+					>
+						Logout
+					</button>
+				</form>
+			</div>
+		</div>
+	</div>
+}

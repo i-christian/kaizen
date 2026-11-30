@@ -1,0 +1,75 @@
+package home
+
+import "time"
+
+templ LandingPage() {
+	<section class="relative pt-20 pb-32 overflow-hidden bg-white dark:bg-slate-950">
+		<div class="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full z-0 pointer-events-none">
+			<div class="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-sky-100/50 dark:bg-sky-900/10 rounded-full mix-blend-multiply filter blur-[120px] animate-blob"></div>
+			<div class="absolute top-[20%] right-[-5%] w-[400px] h-[400px] bg-indigo-100/50 dark:bg-indigo-900/10 rounded-full mix-blend-multiply filter blur-[120px] animate-blob animation-delay-2000"></div>
+		</div>
+		<div class="container mx-auto px-6 relative z-10 text-center">
+			<div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 text-sm font-semibold mb-10 border border-sky-100 dark:border-sky-800/50 shadow-sm backdrop-blur-sm">
+				<span class="relative flex h-2.5 w-2.5">
+					<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+					<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-500"></span>
+				</span>
+				Now Live: Connecting { time.Now().Format("2006") } Learners
+			</div>
+			<h1 class="text-5xl md:text-7xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-6 leading-[1.1]">
+				Master Any Skill.
+				<span class="block text-transparent bg-clip-text bg-gradient-to-r from-sky-600 via-sky-500 to-indigo-600 mt-2">
+					Own Your Future.
+				</span>
+			</h1>
+			<p class="text-lg md:text-xl text-slate-600 dark:text-slate-400 mb-12 max-w-2xl mx-auto leading-relaxed">
+				The all-in-one marketplace for 1-on-1 tutoring, monthly group classes, assignment assistance, and premium digital resources. 
+				<span class="font-semibold text-slate-800 dark:text-slate-200">Automated, secure, and built for excellence.</span>
+			</p>
+			<div class="flex flex-col sm:flex-row justify-center gap-4 mb-24">
+				<a
+					href={ templ.URL("/register") }
+					class="inline-flex items-center justify-center px-8 py-4 text-base font-bold text-white transition-all duration-300 bg-sky-600 rounded-xl hover:bg-sky-700 hover:shadow-lg hover:shadow-sky-200 dark:hover:shadow-sky-900/20 hover:-translate-y-0.5"
+				>
+					Get Started Now
+				</a>
+				<a
+					href={ templ.URL("/marketplace") }
+					class="inline-flex items-center justify-center px-8 py-4 text-base font-bold text-slate-700 dark:text-slate-200 transition-all duration-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm hover:shadow-md"
+				>
+					Browse Marketplace
+				</a>
+			</div>
+			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-7xl mx-auto">
+				<div class="group p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-lg shadow-slate-200/40 dark:shadow-none hover:border-sky-300 dark:hover:border-sky-700 transition-all duration-300 hover:-translate-y-1.5">
+					<div class="w-14 h-14 bg-sky-50 dark:bg-sky-900/30 rounded-2xl flex items-center justify-center text-sky-600 dark:text-sky-400 mb-6 group-hover:scale-110 transition-transform">
+						<i class="fas fa-chalkboard-teacher text-2xl"></i>
+					</div>
+					<h3 class="text-xl font-bold mb-3 text-slate-900 dark:text-white">1-on-1 Tutoring</h3>
+					<p class="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">Book personalized live sessions with verified experts tailored to your specific goals.</p>
+				</div>
+				<div class="group p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-lg shadow-slate-200/40 dark:shadow-none hover:border-emerald-300 dark:hover:border-emerald-700 transition-all duration-300 hover:-translate-y-1.5">
+					<div class="w-14 h-14 bg-emerald-50 dark:bg-emerald-900/30 rounded-2xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-6 group-hover:scale-110 transition-transform">
+						<i class="fas fa-users text-2xl"></i>
+					</div>
+					<h3 class="text-xl font-bold mb-3 text-slate-900 dark:text-white">Group Classes</h3>
+					<p class="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">Enroll in recurring monthly subscriptions to learn collaboratively at a fraction of the cost.</p>
+				</div>
+				<div class="group p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-lg shadow-slate-200/40 dark:shadow-none hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-300 hover:-translate-y-1.5">
+					<div class="w-14 h-14 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center text-indigo-600 dark:text-indigo-400 mb-6 group-hover:scale-110 transition-transform">
+						<i class="fas fa-file-contract text-2xl"></i>
+					</div>
+					<h3 class="text-xl font-bold mb-3 text-slate-900 dark:text-white">Assignment Gigs</h3>
+					<p class="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">Post a request and hire professionals to help you conquer specific academic tasks.</p>
+				</div>
+				<div class="group p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-lg shadow-slate-200/40 dark:shadow-none hover:border-purple-300 dark:hover:border-purple-700 transition-all duration-300 hover:-translate-y-1.5">
+					<div class="w-14 h-14 bg-purple-50 dark:bg-purple-900/30 rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-400 mb-6 group-hover:scale-110 transition-transform">
+						<i class="fas fa-shopping-cart text-2xl"></i>
+					</div>
+					<h3 class="text-xl font-bold mb-3 text-slate-900 dark:text-white">Digital Products</h3>
+					<p class="text-slate-500 dark:text-slate-400 text-sm leading-relaxed">Access study guides, mini-courses, and templates created by top-rated tutors.</p>
+				</div>
+			</div>
+		</div>
+	</section>
+}

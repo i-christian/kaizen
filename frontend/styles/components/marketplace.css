@@ -1,0 +1,18 @@
+.grid-loading-overlay {
+    display: none;
+}
+
+.htmx-request .grid-content {
+    display: none;
+}
+
+.htmx-request .grid-loading-overlay {
+    display: block;
+    animation: fadeIn 300ms ease-out forwards;
+}
+
+.htmx-request-blur .grid-content {
+    filter: blur(4px);
+    opacity: 0.5;
+    pointer-events: none;
+}

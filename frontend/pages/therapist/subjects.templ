@@ -1,0 +1,188 @@
+package tutor
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"github.com/google/uuid"
+	"qlikrasen/frontend/pkg/cards"
+)
+
+templ ManageSubjectsView(subjects []database.GetTutorSubjectsRow, maxSubjects int) {
+	<div class="space-y-3">
+		<div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+			<div class="px-5 p-4 border-b border-slate-100 dark:border-slate-700/50 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
+				@SubjectsHeaderCount(len(subjects), maxSubjects, false)
+			</div>
+			@ActiveSubjectsGrid(subjects, false)
+		</div>
+	</div>
+}
+
+templ SubjectsHeaderCount(count, max int, isOOB bool) {
+	<h3 id="subjects-header-count" hx-swap-oob?={ isOOB } class="text-sm font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+		Active & Pending Subjects ({ fmt.Sprint(count) }/{ fmt.Sprint(max) })
+	</h3>
+}
+
+templ ActiveSubjectsGrid(subjects []database.GetTutorSubjectsRow, isOOB bool) {
+	<div
+		class="p-4 grid grid-cols-1 md:grid-cols-2 gap-3"
+		id="active-subjects-grid"
+		hx-swap-oob?={ isOOB }
+	>
+		if len(subjects) == 0 {
+			<div class="col-span-full py-8 text-center text-slate-400 italic text-sm">
+				You have no subjects registered yet.
+			</div>
+		} else {
+			for idx := range subjects {
+				@TutorSubjectCard(subjects[idx])
+			}
+		}
+	</div>
+}
+
+templ TutorSubjectCard(subject database.GetTutorSubjectsRow) {
+	<div id={ fmt.Sprintf("tutor-subject-%s", subject.TutorVariantID) } class="group flex justify-between items-center bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3 rounded-xl transition-all hover:border-sky-300">
+		<div class="flex flex-col">
+			<span class="text-sm font-bold text-slate-800 dark:text-slate-200">{ subject.SubjectName }</span>
+			<div class="flex items-center gap-2 mt-1">
+				<span class="text-[10px] font-black uppercase text-slate-500">{ string(subject.Level) }</span>
+				if subject.CurriculumName.Valid {
+					<span class="text-[10px] text-slate-400">• { subject.CurriculumName.String }</span>
+				}
+			</div>
+		</div>
+		<div class="flex items-center gap-3">
+			@StatusBadge(subject.VerificationStatus)
+			<button
+				hx-get={ fmt.Sprintf("/tutor/my-subjects/%s/delete-modal", subject.TutorVariantID) }
+				hx-target="#modal-area"
+				class="btn btn-outline-danger btn-sm p-1.5 hover:cursor-pointer"
+				title="Remove Subject"
+			>
+				<i class="fas fa-trash-alt text-xs pointer-events-none"></i>
+			</button>
+		</div>
+	</div>
+}
+
+templ AddSubjectModal(categories []database.SubjectsSubjectCategory, levels []database.IdentityEducationLevel) {
+	@cards.ModalWrapper("add-subject-modal", "Add a Subject") {
+		<div class="p-4 space-y-4 max-h-[80vh] overflow-y-auto">
+			<form
+				id="hub-subject-search-form"
+				hx-get={ templ.URL("/tutor/my-subjects/search") }
+				hx-target="#hub-search-results"
+				hx-trigger="input delay:300ms from:input, change from:select"
+				class="flex flex-col gap-3"
+			>
+				<div class="flex gap-2 w-full">
+					<select
+						name="category"
+						aria-label="Filter by Category"
+						class="select select-bordered w-full capitalize focus:ring-2 focus:ring-sky-500 text-sm"
+					>
+						<option value="">All Categories</option>
+						for idx := range categories {
+							<option value={ string(categories[idx]) }>{ string(categories[idx]) }</option>
+						}
+					</select>
+					<select
+						name="level"
+						aria-label="Filter by Level"
+						class="select select-bordered w-full capitalize focus:ring-2 focus:ring-sky-500 text-sm"
+					>
+						<option value="">All Levels</option>
+						for idx := range levels {
+							<option value={ string(levels[idx]) }>{ string(levels[idx]) }</option>
+						}
+					</select>
+				</div>
+				<div class="relative">
+					<input
+						type="text"
+						placeholder="Search for a subject..."
+						class="block w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm transition-all duration-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 dark:text-slate-200"
+						name="subject_search"
+					/>
+				</div>
+			</form>
+			<div
+				id="hub-search-results"
+				class="empty:hidden min-h-[200px] rounded-xl border border-slate-200 dark:border-slate-700 shadow-inner bg-slate-50 dark:bg-slate-900/50 overflow-hidden"
+			>
+				<div class="p-8 text-center text-sm text-slate-400 italic">
+					Use the filters or search bar above to find subjects to add to your catalog.
+				</div>
+			</div>
+			<div class="pt-4 flex justify-end border-t border-slate-100 dark:border-slate-700/50">
+				<button
+					type="button"
+					onclick="document.getElementById('add-subject-modal').remove()"
+					class="btn btn-ghost"
+				>Close</button>
+			</div>
+		</div>
+	}
+}
+
+templ HubSubjectSearchResults(variants []database.SearchVariantsRow) {
+	if len(variants) == 0 {
+		<div class="p-8 text-center text-sm text-slate-500 italic">No subjects found matching your criteria.</div>
+	} else {
+		<ul class="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
+			for idx := range variants {
+				<li class="p-1">
+					<form
+						hx-post={ templ.URL("/tutor/my-subjects") }
+						hx-target="#hub-content"
+						hx-on::after-request="document.getElementById('add-subject-modal').remove()"
+						class="flex items-center justify-between p-3 hover:bg-white dark:hover:bg-slate-800 rounded-lg group transition-colors cursor-pointer"
+					>
+						<input type="hidden" name="variant_id" value={ variants[idx].VariantID.String() }/>
+						<div class="flex flex-col">
+							<span class="text-sm font-bold text-slate-800 dark:text-slate-200">{ variants[idx].SubjectName }</span>
+							<span class="text-[10px] uppercase font-black text-slate-400 mt-0.5">
+								{ string(variants[idx].Level) }
+								if variants[idx].CurriculumName.Valid {
+									<span class="mx-1">•</span> { variants[idx].CurriculumName.String }
+								}
+							</span>
+						</div>
+						<button
+							type="submit"
+							class="btn btn-primary btn-sm opacity-0 group-hover:opacity-100 transition-opacity"
+						>
+							<i class="fas fa-plus mr-1"></i> Add
+						</button>
+					</form>
+				</li>
+			}
+		</ul>
+	}
+}
+
+templ DeleteHubSubjectModal(tutorVariantID uuid.UUID) {
+	@cards.DeleteConfirmationCard(
+		fmt.Sprintf("/tutor/my-subjects/%s", tutorVariantID.String()),
+		"subject from your catalog",
+		"#hub-content",
+	)
+}
+
+templ StatusBadge(status database.SubjectsVerificationStatus) {
+	if status ==  database.SubjectsVerificationStatusVerified {
+		<span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-black uppercase tracking-wider">
+			<i class="fas fa-check-circle"></i> Verified
+		</span>
+	} else if status == database.SubjectsVerificationStatusRejected {
+		<span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 text-[10px] font-black uppercase tracking-wider">
+			<i class="fas fa-times-circle"></i> Rejected
+		</span>
+	} else {
+		<span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-[10px] font-black uppercase tracking-wider">
+			<i class="fas fa-clock"></i> Pending
+		</span>
+	}
+}

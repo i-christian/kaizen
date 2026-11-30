@@ -1,0 +1,132 @@
+package logs
+
+import (
+	"encoding/json"
+	"strconv"
+	"net"
+
+	"github.com/sqlc-dev/pqtype"
+	"qlikrasen/internal/database"
+	"qlikrasen/frontend/pkg/pagination"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/internal/pkg/timeutil"
+)
+
+// Extract host from IP:port safely
+func getHost(ipAddr string) string {
+	host, _, err := net.SplitHostPort(ipAddr)
+	if err != nil {
+		return ipAddr
+	}
+	return host
+}
+
+// Pretty-print JSON details
+func formatDetails(details pqtype.NullRawMessage) string {
+	if !details.Valid {
+		return "{}"
+	}
+
+	var pretty map[string]any
+	if err := json.Unmarshal(details.RawMessage, &pretty); err != nil {
+		return string(details.RawMessage)
+	}
+
+	b, _ := json.MarshalIndent(pretty, "", "  ")
+	return string(b)
+}
+
+templ LogRows(logs []database.GetFullSystemLogsRow, timezone, nextCursor string) {
+	for idx, logRow := range logs {
+		<tr class="group hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+			<td class="text-center align-top pt-2">
+				<button
+					class="btn btn-secondary p-2"
+					onclick="
+						const row = this.closest('tr').nextElementSibling;
+						row.classList.toggle('hidden');
+						this.firstElementChild.classList.toggle('rotate-180');
+					"
+					aria-label="Toggle log details"
+				>
+					<i class="fas fa-chevron-down transition-transform duration-200"></i>
+				</button>
+			</td>
+			<td class="px-4 py-2 align-top">
+				<span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300">
+					<i class="fas fa-bolt text-[10px]"></i>
+					{ stringutil.HumaniseWord(string(logRow.ActionType)) }
+				</span>
+			</td>
+			<td class="px-4 py-2 align-top text-slate-700 dark:text-slate-300">
+				{ logRow.ActorEmail }
+			</td>
+			<td class="px-4 py-2 align-top font-mono text-xs text-slate-600 dark:text-slate-400">
+				{ getHost(logRow.IpAddress) }
+			</td>
+			<td class="px-4 py-2 align-top text-slate-600 dark:text-slate-400">
+				{ timeutil.FormatToUserTimezone(logRow.CreatedAt, timezone, "02 Jan 2006 · 15:04") }
+			</td>
+		</tr>
+		<tr class="hidden">
+			<td colspan="5" class="bg-slate-50 dark:bg-slate-950 px-6 py-4">
+				<div class="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-2">
+					<i class="fas fa-circle-info"></i>
+					Log Details
+				</div>
+				<pre class="bg-slate-100 dark:bg-slate-900 p-4 rounded text-xs overflow-x-auto border border-slate-200 dark:border-slate-800">
+					{ formatDetails(logRow.Details) }
+				</pre>
+			</td>
+		</tr>
+		if idx == len(logs)-1 && nextCursor != "" {
+			<tr id="load-more-row">
+				<td colspan="5" class="text-center py-1">
+					@pagination.LoadMoreButton(
+						string(templ.URL("/admin/audit-logs?cursor="+nextCursor)),
+						"#load-more-row",
+					)
+				</td>
+			</tr>
+		}
+	}
+}
+
+templ LogList(logs []database.GetFullSystemLogsRow, totalLogs int64, timezone, nextCursor string) {
+	<section id="log-list" class="mx-auto p-4 space-y-4">
+		<header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+			<div>
+				<h2 class="text-xl font-bold text-slate-800 dark:text-slate-100">
+					System Logs
+				</h2>
+				<p class="text-sm text-slate-500 dark:text-slate-400">
+					Total logs: { strconv.FormatInt(totalLogs, 10) }
+				</p>
+			</div>
+		</header>
+		<div class="overflow-x-auto rounded-lg border dark:border-slate-700">
+			<table class="min-w-full divide-y dark:divide-slate-700">
+				<thead class="bg-slate-100 dark:bg-slate-800 text-sm">
+					<tr>
+						<th class="w-12 px-2"></th>
+						<th class="px-4 py-2 text-left font-semibold">Action</th>
+						<th class="px-4 py-2 text-left font-semibold">Actor</th>
+						<th class="px-4 py-2 text-left font-semibold">IP</th>
+						<th class="px-4 py-2 text-left font-semibold">Created</th>
+					</tr>
+				</thead>
+				<tbody id="logs-tbody" class="divide-y dark:divide-slate-700 bg-white dark:bg-slate-900 text-sm">
+					if len(logs) == 0 {
+						<tr>
+							<td colspan="5" class="text-center py-8 text-slate-500">
+								No system logs found.
+							</td>
+						</tr>
+					} else {
+						@LogRows(logs, timezone, nextCursor)
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+}

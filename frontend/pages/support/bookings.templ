@@ -1,0 +1,104 @@
+package support
+
+import (
+	"fmt"
+	"net/url"
+	"qlikrasen/internal/database"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/frontend/pkg/cards"
+	"github.com/Rhymond/go-money"
+)
+
+type BookingFilter struct {
+	Search string
+	Status string
+}
+
+templ BookingSearch(filter BookingFilter) {
+	<form
+		hx-get={ templ.URL("/support/bookings") }
+		hx-target="#content-area"
+		hx-trigger="change, input changed delay:300ms"
+		hx-push-url="true"
+		class="flex items-center gap-2 w-full sm:w-auto"
+	>
+		<div class="flex-1 sm:flex-none">
+			@cards.SearchCard("/support/bookings", "#content-area", filter.Search, "Search student, tutor, topic...")
+		</div>
+		<select
+			name="status"
+			class="select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs"
+		>
+			<option value="">All Statuses</option>
+			for _, s := range stringutil.GetBookingsStatus() {
+				<option value={ s } selected?={ filter.Status == string(s) }>{ stringutil.CapitaliseString(stringutil.HumaniseWord(string(s))) }</option>
+			}
+		</select>
+	</form>
+}
+
+templ BookingsTable(bookings []database.ListBookingsForSupportRow, nextCursor string, filter BookingFilter) {
+	<div class="overflow-x-auto rounded-xl border dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
+		<table class="min-w-full divide-y dark:divide-slate-700 text-xs">
+			<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0">
+				<tr>
+					<th class="px-3 py-2 text-left font-black uppercase text-slate-500">Session</th>
+					<th class="px-3 py-2 text-left font-black uppercase text-slate-500">Participants</th>
+					<th class="px-3 py-2 text-right font-black uppercase text-slate-500">Fee</th>
+					<th class="px-3 py-2 text-center font-black uppercase text-slate-500">Status</th>
+					<th class="px-3 py-2 text-right font-black uppercase text-slate-500">Scheduled</th>
+				</tr>
+			</thead>
+			<tbody id="bookings-tbody" class="divide-y dark:divide-slate-800">
+				@BookingsRows(bookings, nextCursor, filter)
+			</tbody>
+		</table>
+	</div>
+}
+
+templ BookingsRows(bookings []database.ListBookingsForSupportRow, nextCursor string, filter BookingFilter) {
+	for i, b := range bookings {
+		<tr
+			class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+			if i == len(bookings)-1 && nextCursor != "" {
+				hx-trigger="revealed"
+				hx-get={ fmt.Sprintf("/support/bookings?cursor=%s&search=%s&status=%s", nextCursor, url.QueryEscape(filter.Search), filter.Status) }
+				hx-swap="afterend"
+			}
+		>
+			<td class="px-3 py-2">
+				<div class="font-bold text-slate-900 dark:text-white">{ b.Topic }</div>
+				<div class="text-[10px] text-slate-400 font-mono">{ fmt.Sprint(b.DurationMinutes) } mins</div>
+			</td>
+			<td class="px-3 py-2">
+				<div class="text-slate-700 dark:text-slate-300"><span class="font-bold text-[9px] text-slate-400">S:</span> { b.StudentName }</div>
+				<div class="text-slate-700 dark:text-slate-300"><span class="font-bold text-[9px] text-slate-400">T:</span> { b.TutorName }</div>
+			</td>
+			<td class="px-3 py-2 text-right font-black text-emerald-600">
+				{ stringutil.FormatMoney(b.Price, money.MWK) }
+			</td>
+			<td class="px-3 py-2 text-center">
+				<span class={ "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase", getBookingStatusStyle(b.Status) }>
+					{ string(b.Status) }
+				</span>
+			</td>
+			<td class="px-3 py-2 text-right">
+				<div class="font-bold">{ b.ScheduledAt.Format("02 Jan 06") }</div>
+				<div class="text-[10px] text-slate-400">{ b.ScheduledAt.Format("15:04") }</div>
+			</td>
+		</tr>
+	}
+}
+
+func getBookingStatusStyle(s database.TutoringBookingStatus) string {
+	switch s {
+	case database.TutoringBookingStatusConfirmed:
+		return "bg-emerald-100 text-emerald-700"
+	case database.TutoringBookingStatusPending, database.TutoringBookingStatusAwaitingPayment:
+		return "bg-amber-100 text-amber-700"
+	case database.TutoringBookingStatusDisputed:
+		return "bg-red-100 text-red-700"
+	default:
+		return "bg-slate-100 text-slate-600"
+	}
+}

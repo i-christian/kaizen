@@ -1,0 +1,201 @@
+package subjects
+
+import (
+	"fmt"
+	"qlikrasen/internal/database"
+	"github.com/google/uuid"
+	"qlikrasen/internal/pkg/form"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/frontend/pkg/cards"
+	"qlikrasen/frontend/pkg/formutils"
+)
+
+templ VariantRow(subID uuid.UUID, variantID uuid.UUID, level string, currName string, isActive bool, oobSwap string) {
+	<tr
+		id={ fmt.Sprintf("variant-row-%s", variantID) }
+		class="hover:bg-slate-50 dark:hover:bg-slate-700/20 transition-colors"
+		if oobSwap != "" {
+			hx-swap-oob={ oobSwap }
+		}
+	>
+		<td class="px-3 py-1">
+			<span class="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wide bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+				{ level }
+			</span>
+		</td>
+		<td class="px-3 py-1 font-bold text-slate-700 dark:text-slate-300">
+			if currName != "" {
+				{ currName }
+			} else {
+				<span class="text-slate-400 font-medium italic text-xs">General / National</span>
+			}
+		</td>
+		<td class="px-3 py-1">
+			if isActive {
+				<span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Active</span>
+			} else {
+				<span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400"><span class="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600"></span> Inactive</span>
+			}
+		</td>
+		<td class="px-3 py-1 text-right group">
+			<div class="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+				<button
+					hx-get={ templ.URL(fmt.Sprintf("/admin/subjects/%s/variants/%s/edit", subID, variantID)) }
+					hx-target="#modal-area"
+					class="btn btn-sm p-2 text-slate-400 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-500/10 rounded-lg transition-colors"
+					title="Edit Variant"
+				>
+					<i class="fas fa-edit"></i>
+				</button>
+				<button
+					hx-get={ templ.URL(fmt.Sprintf("/admin/subjects/%s/variants/%s", subID, variantID)) }
+					hx-target="#modal-area"
+					class="btn btn-sm p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors"
+					title="Delete Variant"
+				>
+					<i class="fas fa-trash-alt"></i>
+				</button>
+			</div>
+		</td>
+	</tr>
+}
+
+templ VariantManager(sub database.SubjectsSubject, variants []database.GetVariantsForSubjectRow, curricula []database.SubjectsCurricula) {
+	<div class="p-4 mx-auto flex flex-col space-y-4 animate-in fade-in zoom-in-95 duration-200">
+		<header class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/50 px-4 py-2 rounded-md border border-slate-200 dark:border-slate-700">
+			<div class="flex items-center gap-3 text-sm">
+				<a
+					href={ templ.URL("/admin/subjects") }
+					hx-get={ templ.URL("/admin/subjects") }
+					hx-target="#content-area"
+					hx-push-url="true"
+					title="subjects"
+					class="text-slate-500 hover:text-sky-600 dark:hover:text-sky-400 transition-colors font-semibold flex items-center gap-2"
+				>
+					<i class="fas fa-arrow-left text-xs"></i> Subjects
+				</a>
+				<span class="text-slate-300 dark:text-slate-600">/</span>
+				<h2 class="hidden sm:block text-slate-900 dark:text-white font-black tracking-tight text-lg">
+					<span class="hidden md:inline">{ sub.Name }</span> <span class="text-slate-400 dark:text-slate-500 font-medium">Variants</span>
+				</h2>
+			</div>
+			<button
+				hx-get={ templ.URL(fmt.Sprintf("/admin/subjects/%s/variants/new", sub.SubjectID)) }
+				hx-target="#modal-area"
+				class="btn bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm shadow-sky-600/20 transition-all flex items-center gap-2"
+			>
+				<i class="fas fa-plus text-xs"></i> Add
+			</button>
+		</header>
+		<div class="flex-1 overflow-y-auto custom-scrollbar rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm max-h-[calc(100dvh-220px)]">
+			<table class="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-left text-sm">
+				<thead class="bg-slate-50 dark:bg-slate-900/50 sticky top-0 z-5 backdrop-blur-sm">
+					<tr>
+						<th class="px-3 py-1 font-black text-[11px] uppercase tracking-wider text-slate-500">Level</th>
+						<th class="px-3 py-1 font-black text-[11px] uppercase tracking-wider text-slate-500">Curriculum</th>
+						<th class="px-3 py-1 font-black text-[11px] uppercase tracking-wider text-slate-500">Status</th>
+						<th class="px-3 py-1 font-black text-[11px] uppercase tracking-wider text-slate-500 text-right">Actions</th>
+					</tr>
+				</thead>
+				<tbody id="variants-tbody" class="divide-y divide-slate-100 dark:divide-slate-700/50">
+					for idx := range variants {
+						@VariantRow(sub.SubjectID, variants[idx].VariantID, string(variants[idx].Level), variants[idx].CurriculumName.String, variants[idx].IsActive, "")
+					}
+					if len(variants) == 0 {
+						<tr id="empty-variants-row" class="hidden only:table-row">
+							<td colspan="4" class="px-6 py-16 text-center">
+								<div class="flex flex-col items-center justify-center text-slate-400">
+									<i class="fas fa-layer-group text-3xl mb-3 text-slate-300 dark:text-slate-600"></i>
+									<p class="font-medium">No variants created yet.</p>
+									<p class="text-xs mt-1">Add a variant to allow tutors to select this subject.</p>
+								</div>
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</div>
+}
+
+templ VariantModal(subjectID uuid.UUID, variant *database.GetVariantByIDRow, curricula []database.SubjectsCurricula, f *form.Form) {
+	{{
+		title := "Add Subject Variant"
+		if variant != nil {
+			title = "Edit Variant"
+		}
+	}}
+	@cards.ModalWrapper("variant-modal", title) {
+		<form
+			if variant == nil {
+				hx-post={ templ.URL(fmt.Sprintf("/admin/subjects/%s/variants/new", subjectID)) }
+			} else {
+				hx-put={ templ.URL(fmt.Sprintf("/admin/subjects/%s/variants/%s", subjectID, variant.VariantID)) }
+			}
+			hx-target="#modal-area"
+			class="p-5 space-y-4"
+		>
+			if f != nil && formutils.GetError(f, "generic") != "" {
+				<div class="mb-4">
+					@formutils.ShowError(f, "generic")
+				</div>
+			}
+			if variant != nil {
+				<input type="hidden" name="version" value={ fmt.Sprint(variant.Version) }/>
+			}
+			<div>
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Education Level</label>
+				{{ formLevel := formutils.GetValue(f, "level") }}
+				<select name="level" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500 capitalize" required>
+					<option value="" disabled selected?={ variant == nil && formLevel == "" }>Select Level...</option>
+					for _, lvl := range stringutil.GetAcademicLevels() {
+						<option
+							value={ lvl }
+							selected?={ (formLevel == string(lvl)) || (formLevel == "" && variant != nil && string(variant.Level) == string(lvl) ) }
+						>
+							{ lvl }
+						</option>
+					}
+				</select>
+				@formutils.ShowError(f, "level")
+			</div>
+			<div>
+				<label class="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2">Curriculum (Optional)</label>
+				{{ formCurriculum := formutils.GetValue(f, "curriculum") }}
+				<select name="curriculum" class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold h-11 px-3 shadow-sm focus:border-sky-500 focus:ring-sky-500">
+					<option value="">None / National Syllabus</option>
+					for _, c := range curricula {
+						{{ val := fmt.Sprintf("%s|%s", c.Name, c.CurriculumID.String()) }}
+						<option
+							value={ val }
+							selected?={ (formCurriculum == val) || (formCurriculum == "" && variant != nil && variant.CurriculumID.Valid && variant.CurriculumID.UUID == c.CurriculumID) }
+						>
+							{ c.Name }
+						</option>
+					}
+				</select>
+				@formutils.ShowError(f, "curriculum")
+				<p class="text-[10px] text-slate-400 mt-1.5 font-medium">Leave empty for General or Tertiary subjects.</p>
+			</div>
+			if variant != nil {
+				<div class="flex items-center gap-3 pt-2">
+					{{ isActiveChecked := (formutils.GetValue(f, "is_active") == "true") || (f == nil && variant.IsActive) }}
+					<input
+						type="checkbox"
+						id="is_active"
+						name="is_active"
+						value="true"
+						class="hover:cursor-pointer rounded border-slate-300 text-sky-600 shadow-sm focus:border-sky-500 focus:ring-sky-500"
+						checked?={ isActiveChecked }
+					/>
+					<label for="is_active" class="text-sm font-bold text-slate-700 dark:text-slate-300">Variant is Active</label>
+				</div>
+			}
+			@cards.ModalFormFooter("Save", "Saving")
+		</form>
+	}
+}
+
+templ DeleteVariantModal(subjectID, variantID uuid.UUID, name string) {
+	@cards.DeleteConfirmationCard(fmt.Sprintf("/admin/subjects/%s/variants/%s", subjectID.String(), variantID.String()), fmt.Sprintf("subject '%s' variant", name), "#modal-area")
+}

@@ -1,0 +1,270 @@
+package cards
+
+templ StatCard(title, value, icon, colorClass, bgClass string) {
+	<div class="bg-white dark:bg-slate-800 p-6 rounded-lg shadow flex items-center gap-4">
+		<div class={ "h-12 w-12 rounded-full flex items-center justify-center " + bgClass + " " + colorClass }>
+			<i class={ icon + " text-xl" }></i>
+		</div>
+		<div>
+			<p class="text-sm text-slate-500 dark:text-slate-400">{ title }</p>
+			<p class="text-2xl font-bold text-slate-800 dark:text-slate-100">{ value }</p>
+		</div>
+	</div>
+}
+
+// FeatureCard helps render uniform feature boxes
+templ FeatureCard(icon, title, desc string) {
+	<div class="bg-white dark:bg-slate-800 p-8 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-700 hover:shadow-md transition-shadow duration-300">
+		<div class="h-14 w-14 rounded-xl bg-sky-50 dark:bg-sky-900/30 flex items-center justify-center mb-6 text-sky-600 dark:text-sky-400">
+			<i class={ icon + " text-2xl" }></i>
+		</div>
+		<h3 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-3">{ title }</h3>
+		<p class="text-slate-600 dark:text-slate-400 leading-relaxed">
+			{ desc }
+		</p>
+	</div>
+}
+
+templ PageGuide(title, description string, steps []string, modalID string) {
+	<button
+		type="button"
+		onclick={ templ.JSFuncCall("openGuide", modalID) }
+		class="group inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-50 text-sky-600 border border-sky-200 hover:bg-sky-100 hover:border-sky-300 dark:bg-sky-900/20 dark:text-sky-300 dark:border-sky-800 dark:hover:bg-sky-900/40 text-xs font-bold uppercase tracking-wide transition-all hover:cursor-pointer"
+		title="View page guidance"
+	>
+		<i class="fas fa-circle-question text-sm group-hover:scale-110 transition-transform"></i>
+		<span class="hidden lg:inline">Page Guide</span>
+	</button>
+	<dialog
+		id={ modalID }
+		aria-labelledby={ modalID + "-title" }
+		class="fixed inset-0 m-auto p-0 rounded-md shadow-md w-full max-w-xl border-none bg-transparentbackdrop:bg-slate-900/50 backdrop:backdrop-blur-sm open:animate-in open:fade-in open:zoom-in-95"
+	>
+		<div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col max-h-[85vh] rounded-md">
+			<div class="p-4 flex justify-between items-start bg-linear-to-r from-sky-50 to-white dark:from-sky-900/20 dark:to-slate-800 border-b dark:border-slate-700">
+				<div class="flex gap-4">
+					<div class="h-11 w-11 flex items-center justify-center rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-900/40 dark:text-sky-400">
+						<i class="fas fa-lightbulb text-xl"></i>
+					</div>
+					<div>
+						<h3 id={ modalID + "-title" } class="text-lg font-black text-slate-900 dark:text-white leading-tight">
+							{ title }
+						</h3>
+					</div>
+				</div>
+				<button
+					type="button"
+					onclick={ templ.JSFuncCall("closeGuide", modalID) }
+					class="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 dark:hover:text-slate-200 transition hover:cursor-pointer"
+					aria-label="Close guide"
+				>
+					<i class="fas fa-xmark text-lg"></i>
+				</button>
+			</div>
+			<div class="p-4 overflow-y-auto space-y-4">
+				<div class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+					{ description }
+				</div>
+				<div class="bg-slate-50 dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-700">
+					<h4 class="text-xs font-black uppercase tracking-widest text-slate-500 mb-4 flex items-center gap-2">
+						<i class="fas fa-list-check"></i>
+						Key Actions & Tips
+					</h4>
+					<ol class="space-y-4 list-none">
+						for i, step := range steps {
+							<li class="flex items-start gap-4">
+								<div
+									class="h-7 w-7 shrink-0 flex items-center justify-center rounded-full bg-sky-600 text-white text-xs font-black"
+								>
+									{ i + 1 }
+								</div>
+								<p class="text-sm text-slate-700 dark:text-slate-300 leading-snug">
+									{ step }
+								</p>
+							</li>
+						}
+					</ol>
+				</div>
+			</div>
+			<div class="p-4 border-t dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 flex justify-end">
+				<button
+					type="button"
+					onclick={ templ.JSFuncCall("closeGuide", modalID) }
+					class="px-6 py-2 bg-sky-600 text-white text-sm font-bold rounded-lg hover:bg-sky-700 active:scale-95 transition-all shadow-md shadow-sky-200 dark:shadow-none hover:cursor-pointer"
+				>
+					Got it
+				</button>
+			</div>
+		</div>
+	</dialog>
+	<script>
+		function openGuide(id) {
+			const dialog = document.getElementById(id);
+			if (dialog && !dialog.open) {
+				dialog.showModal();
+				document.body.style.overflow = "hidden";
+			}
+		}
+
+		function closeGuide(id) {
+			const dialog = document.getElementById(id);
+			if (dialog && dialog.open) {
+				dialog.close();
+				document.body.style.overflow = "";
+			}
+		}
+
+		document.addEventListener("keydown", function (e) {
+			if (e.key === "Escape") {
+				document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+				document.body.style.overflow = "";
+			}
+		});
+	</script>
+}
+
+// DeleteConfirmationCard is a generic delete action modal
+templ DeleteConfirmationCard(targetURL string, targetItem string, targetID string) {
+	<section
+		id="delete-confirmation-modal"
+		class="fixed inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm z-12 animate-in fade-in duration-200"
+	>
+		<div class="w-full max-w-md rounded-md shadow-md p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-200">
+			<div class="flex flex-col items-center text-center mb-6">
+				<div class="w-12 h-12 rounded-full bg-rose-500/10 flex items-center justify-center mb-4 text-rose-500">
+					<i class="fas fa-exclamation-triangle text-xl"></i>
+				</div>
+				<h2 class="text-xl font-black text-slate-900 dark:text-white">Confirm Delete</h2>
+				<p class="text-slate-700 dark:text-slate-400 mt-2 text-sm">
+					Are you sure you want to delete this <span class="font-bold text-slate-300">{ targetItem }</span>? This action cannot be undone.
+				</p>
+			</div>
+			<div class="flex justify-end gap-3 w-full">
+				<button
+					type="button"
+					onclick="document.getElementById('delete-confirmation-modal').remove()"
+					class="btn btn-ghost flex-1"
+				>
+					Cancel
+				</button>
+				<button
+					hx-delete={ targetURL }
+					hx-target={ targetID }
+					hx-disabled-elt="this"
+					hx-on::after-request="document.getElementById('delete-confirmation-modal').remove()"
+					class="btn btn-danger flex-1"
+				>
+					<span class="btn-label">
+						<i class="fas fa-trash-alt mr-2"></i> Delete
+					</span>
+					<span class="btn-loading">
+						<span class="loading loading-sm mr-2"></span> Deleting...
+					</span>
+				</button>
+			</div>
+		</div>
+	</section>
+}
+
+templ SearchCard(url, target, searchTerm, placeHolder string) {
+	<div class="relative w-full group sm:flex-1 lg:w-72">
+		<div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+			<i class="fas fa-search text-slate-400 group-focus-within:text-sky-500 transition-colors duration-200 text-sm"></i>
+		</div>
+		<input
+			type="search"
+			name="search"
+			value={ searchTerm }
+			placeholder={ placeHolder }
+			class={ "block w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 " +
+				"bg-white dark:bg-slate-900 shadow-sm transition-all duration-200 " +
+				"placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 " +
+				"dark:text-slate-200 dark:placeholder:text-slate-500" }
+			hx-get={ templ.URL(url) }
+			hx-trigger="input changed delay:500ms"
+			hx-target={ target }
+			hx-push-url="true"
+			aria-label="Search"
+		/>
+	</div>
+}
+
+//SubmitUploadBtn used to submit a form with loading states
+templ SubmitUploadBtn(name string) {
+	<div class="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800 mt-2">
+		<button
+			type="submit"
+			class="btn btn-primary shadow-md px-4 py-2.5 rounded-xl text-xs font-bold"
+			hx-disabled-elt="this"
+		>
+			<span class="btn-label">
+				<i class="fas fa-upload mr-2"></i>{ name }
+			</span>
+			<span class="btn-loading">
+				<span class="loading loading-sm mr-2"></span> Uploading...
+			</span>
+		</button>
+	</div>
+}
+
+// SubmitButton encapsulates the HTMX logic for closing modals and showing loading states
+templ SubmitButton(label, loadingLabel string) {
+	<button
+		type="submit"
+		class="btn btn-primary"
+		hx-disabled-elt="this"
+	>
+		<span class="btn-label">{ label }</span>
+		<span class="btn-loading">
+			<span class="loading loading-sm mr-2"></span>
+			if loadingLabel != "" {
+				<span>{ loadingLabel }</span>
+			}
+		</span>
+	</button>
+}
+
+// ModalFormFooter provides the standard layout for modal actions. It has
+// close modal and submit form buttons.
+templ ModalFormFooter(submitBtnLabel, submitBtnLoadingLabel string) {
+	<div class="flex justify-end gap-3 mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/50">
+		<button
+			type="button"
+			onclick="this.closest('.fixed').remove()"
+			class="btn btn-ghost"
+		>
+			Cancel
+		</button>
+		@SubmitButton(submitBtnLabel, submitBtnLoadingLabel)
+	</div>
+}
+
+// ModalWrapper provides a consistent, reusable skeleton for modal forms.
+// It automatically closes itself on a successful HTMX form submission using a custom set backend htmx trigger.
+templ ModalWrapper(modalID, title string) {
+	<div
+		id={ modalID }
+		class="fixed inset-0 z-12 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm backdrop-brightness-50 animate-in fade-in duration-200"
+	>
+		<div
+			class="p-3 bg-white dark:bg-slate-800 rounded-md shadow-md w-full max-w-lg border border-slate-200 dark:border-slate-700 transform scale-100 animate-in zoom-in-95"
+		>
+			<div class="px-4 py-3 flex justify-between items-center">
+				<h3 class="text-base font-black uppercase tracking-tight text-pretty wrap-break-word whitespace-pre-wrap">
+					{ title }
+				</h3>
+				<button
+					type="button"
+					onclick="this.closest('.fixed').remove()"
+					class="p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 dark:hover:text-slate-200 transition hover:cursor-pointer"
+					aria-label="Close modal"
+				>
+					<i class="fas fa-times text-lg"></i>
+				</button>
+			</div>
+			<section class="max-h-[85vh] scrollbar-thin scrollbar-thumb-sky-700 scrollbar-track-sky-100 overflow-auto">
+				{ children... }
+			</section>
+		</div>
+	</div>
+}

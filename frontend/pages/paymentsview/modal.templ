@@ -1,0 +1,417 @@
+package paymentsview
+
+import (
+	"fmt"
+	"qlikrasen/internal/pkg/stringutil"
+	"qlikrasen/internal/pkg/paychangu"
+	"time"
+)
+
+func isWalletEmpty(walletBalance string) bool {
+	parsedValue, _ := stringutil.ConvertStringToFloat(walletBalance)
+	if parsedValue > float64(0) {
+		return false
+	}
+
+	return true
+}
+
+templ PaymentModal(invoiceID, invoiceNumber, balance, currency string, invoiceCreatedAt time.Time, operators []paychangu.MobileMoneyOperator, walletBalance string, canPayWithWallet bool) {
+	<div
+		id="payment-modal-backdrop"
+		class="fixed inset-0 z-10 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+	>
+		<div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-md shadow-md overflow-hidden border border-slate-200 dark:border-slate-800 relative animate-in zoom-in-95">
+			<div class="bg-sky-600 p-3 text-center">
+				<h3 class="text-white font-bold text-xl">Complete Payment</h3>
+				<p class="text-sky-100 text-sm opacity-90">Invoice #{ invoiceNumber } • Balance: { stringutil.FormatMoney(balance, currency) }</p>
+			</div>
+			<div id="payment-inner-content" class="p-6">
+				<div class="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl mb-6">
+					<button
+						id="tab-btn-wallet"
+						onclick="switchPaymentTab('wallet')"
+						class={ "flex-1 py-2 text-sm font-bold rounded-lg transition-all hover:cursor-pointer",
+							templ.KV("bg-white dark:bg-slate-700 shadow text-sky-600", !isWalletEmpty(walletBalance)),
+							templ.KV("text-slate-500 hover:text-slate-700 dark:text-slate-400", isWalletEmpty(walletBalance)) }
+					>
+						My Wallet
+					</button>
+					<button
+						id="tab-btn-mobile"
+						onclick="switchPaymentTab('mobile')"
+						class={ "flex-1 py-2 text-sm font-bold rounded-lg transition-all hover:cursor-pointer",
+							templ.KV("bg-white dark:bg-slate-700 shadow text-sky-600", isWalletEmpty),
+							templ.KV("text-slate-500 hover:text-slate-700 dark:text-slate-400", !isWalletEmpty(walletBalance)) }
+					>
+						Mobile
+					</button>
+					<button
+						id="tab-btn-bank"
+						onclick="switchPaymentTab('bank')"
+						class="flex-1 py-2 text-sm font-bold rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 transition-all hover:cursor-pointer"
+					>
+						Bank
+					</button>
+				</div>
+				<div id="content-wallet" class={ "space-y-4", templ.KV("hidden", isWalletEmpty(walletBalance)) }>
+					<form
+						hx-post={ templ.URL(fmt.Sprintf("/payments/%s", invoiceID)) }
+						hx-target="#payment-inner-content"
+						hx-on::after-request="document.getElementById('payment-modal-backdrop').remove()"
+						hx-swap="innerHTML"
+					>
+						<input type="hidden" name="payment_method" value="wallet"/>
+						<input type="hidden" name="invoice_created_at" value={ invoiceCreatedAt.Format(time.RFC3339Nano) }/>
+						<div class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 mb-4 flex justify-between items-center">
+							<div>
+								<p class="text-xs text-slate-500 uppercase font-bold mb-1">Available Balance</p>
+								<p class="text-lg font-bold text-slate-900 dark:text-white">{ stringutil.FormatMoney(walletBalance, currency) }</p>
+							</div>
+							<div class="h-10 w-10 bg-sky-100 dark:bg-sky-900/30 rounded-full flex items-center justify-center">
+								<i class="fas fa-wallet text-sky-600 dark:text-sky-400"></i>
+							</div>
+						</div>
+						<div class="mb-6">
+							<label class="block text-xs font-bold text-slate-500 uppercase mb-2">Amount to Pay</label>
+							<div class="relative">
+								<span class="absolute left-3 top-3 text-slate-400 font-bold">{ currency }</span>
+								<input
+									type="number"
+									name="amount"
+									min="1"
+									max={ balance }
+									step="1"
+									value={ balance }
+									required
+									class="w-full pl-15 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 outline-none focus:ring-2 focus:ring-sky-500 dark:text-white font-mono font-bold"
+								/>
+							</div>
+							if !canPayWithWallet {
+								<p class="text-xs text-amber-600 dark:text-amber-500 mt-2">
+									<i class="fas fa-info-circle mr-1"></i> Your balance is lower than the full invoice amount. You can make a partial payment.
+								</p>
+							}
+						</div>
+						<div class="flex gap-3">
+							<button type="button" onclick="document.getElementById('payment-modal-backdrop').remove()" class="btn btn-secondary">
+								Cancel
+							</button>
+							if isWalletEmpty(walletBalance) {
+								<button type="button" disabled class="btn btn-primary flex-[1.5] opacity-50 cursor-not-allowed">
+									Insufficient Funds
+								</button>
+							} else {
+								<button type="submit" hx-disabled-elt="this" class="btn btn-primary flex-[1.5]">
+									<span class="btn-label"><i class="fas fa-check-circle mr-2"></i>Pay Now</span>
+									<span class="btn-loading"><span class="loading loading-xs mr-2"></span></span>
+								</button>
+							}
+						</div>
+					</form>
+				</div>
+				<div id="content-mobile" class={ "space-y-4", templ.KV("hidden", !isWalletEmpty(walletBalance)) }>
+					<form
+						hx-post={ templ.URL(fmt.Sprintf("/payments/%s", invoiceID)) }
+						hx-target="#payment-inner-content"
+						hx-on::after-request="document.getElementById('payment-modal-backdrop').remove()"
+						hx-swap="innerHTML"
+					>
+						<input type="hidden" name="payment_method" value="mobile"/>
+						<input type="hidden" name="invoice_created_at" value={ invoiceCreatedAt.Format(time.RFC3339Nano) }/>
+						<div class="mb-4">
+							<label class="block text-xs font-bold text-slate-500 uppercase mb-2">Amount</label>
+							<div class="relative">
+								<span class="absolute left-3 top-3 text-slate-400 font-bold">{ currency }</span>
+								<input
+									type="number"
+									name="amount"
+									min="1"
+									max={ balance }
+									step="1"
+									value={ balance }
+									required
+									class="w-full pl-14 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 outline-none focus:ring-2 focus:ring-sky-500 dark:text-white font-mono font-bold"
+								/>
+							</div>
+						</div>
+						<label class="block text-xs font-bold text-slate-500 uppercase mb-2">Select Provider</label>
+						<div class="grid grid-cols-2 gap-3 mb-4">
+							for _, op := range operators {
+								<label class="cursor-pointer group">
+									<input type="radio" name="operator_ref_id" value={ op.RefID } class="peer sr-only" required/>
+									<div class="p-3 border-2 border-slate-200 dark:border-slate-700 rounded-xl peer-checked:border-sky-500 peer-checked:bg-sky-50 dark:peer-checked:bg-sky-900/20 text-center transition-all group-hover:border-sky-300">
+										<span class="text-sm font-bold text-slate-700 dark:text-slate-200">{ op.Name }</span>
+									</div>
+								</label>
+							}
+						</div>
+						<div class="mb-6">
+							<label class="block text-xs font-bold text-slate-500 uppercase mb-2">Phone Number</label>
+							<input type="tel" name="phone" placeholder="099..." required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 outline-none focus:ring-2 focus:ring-sky-500 dark:text-white"/>
+						</div>
+						<div class="flex gap-3">
+							<button type="button" onclick="document.getElementById('payment-modal-backdrop').remove()" class="btn btn-secondary">
+								Cancel
+							</button>
+							<button type="submit" hx-disabled-elt="this" class="btn btn-primary flex-[1.5]">
+								<span class="btn-label"><i class="fas fa-lock mr-2"></i>Pay</span>
+								<span class="btn-loading"><span class="loading loading-xs mr-2"></span></span>
+							</button>
+						</div>
+					</form>
+				</div>
+				<div id="content-bank" class="hidden space-y-4">
+					<form
+						hx-post={ templ.URL(fmt.Sprintf("/payments/%s", invoiceID)) }
+						hx-target="#payment-inner-content"
+						hx-on::after-request="document.getElementById('payment-modal-backdrop').remove()"
+						hx-swap="innerHTML"
+					>
+						<input type="hidden" name="payment_method" value="bank"/>
+						<input type="hidden" name="invoice_created_at" value={ invoiceCreatedAt.Format(time.RFC3339Nano) }/>
+						<input type="hidden" name="amount" value={ balance }/>
+						<div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/30 p-4 rounded-xl mb-6">
+							<p class="text-xs text-blue-800 dark:text-blue-200 leading-relaxed">
+								Generate a virtual account to complete the transfer via your banking app.
+							</p>
+						</div>
+						<div class="flex gap-3">
+							<button type="button" onclick="document.getElementById('payment-modal-backdrop').remove()" class="btn btn-secondary">
+								Cancel
+							</button>
+							<button type="submit" hx-disabled-elt="this" class="btn btn-primary flex-1 shadow-lg shadow-sky-500/30">
+								<span class="btn-label">Get Details</span>
+								<span class="btn-loading"><span class="loading loading-sm mr-2"></span></span>
+							</button>
+						</div>
+					</form>
+				</div>
+			</div>
+		</div>
+		<script>
+			function switchPaymentTab(selectedTab) {
+				const tabs = ["wallet", "mobile", "bank"];
+				const activeClasses = [
+					"bg-white",
+					"dark:bg-slate-700",
+					"shadow",
+					"text-sky-600",
+				];
+				const inactiveClasses = [
+					"text-slate-500",
+					"hover:text-slate-700",
+					"dark:text-slate-400",
+				];
+
+				tabs.forEach((tab) => {
+					const btn = document.getElementById("tab-btn-" + tab);
+					const content = document.getElementById("content-" + tab);
+
+					if (tab === selectedTab) {
+						content.classList.remove("hidden");
+						btn.classList.add(...activeClasses);
+						btn.classList.remove(...inactiveClasses);
+					} else {
+						content.classList.add("hidden");
+						btn.classList.remove(...activeClasses);
+						btn.classList.add(...inactiveClasses);
+					}
+				});
+			}
+		</script>
+	</div>
+}
+
+templ PaymentSuccessState(refID string) {
+	<div class="text-center py-4 animate-in zoom-in duration-300">
+		<div class="mb-4 inline-flex items-center justify-center w-20 h-20 rounded-full bg-emerald-100 dark:bg-emerald-900/40">
+			<i class="fas fa-check text-4xl text-emerald-600 dark:text-emerald-400"></i>
+		</div>
+		<h4 class="text-2xl font-bold text-slate-900 dark:text-white mb-2">Payment Successful!</h4>
+		<p class="text-slate-600 dark:text-slate-400 mb-6">Your wallet balance has been deducted securely.</p>
+		<div class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 inline-block mb-8 mx-auto">
+			<p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider mb-1">Transaction Ref</p>
+			<p class="text-sm font-mono font-bold text-slate-700 dark:text-slate-200 select-all">{ refID }</p>
+		</div>
+		<button
+			type="button"
+			onclick="window.location.reload()"
+			class="btn btn-primary w-full shadow-lg shadow-sky-500/30"
+		>
+			Done
+		</button>
+	</div>
+}
+
+// Shown when mobile payment is successfully triggered (waiting for USSD pin)
+templ PaymentProcessingState(refID, chargeID string) {
+	<div class="text-center py-4 space-y-4 animate-in fade-in zoom-in duration-300">
+		<div class="relative inline-block">
+			<div class="h-20 w-20 bg-sky-100 dark:bg-sky-500/20 rounded-full flex items-center justify-center animate-pulse">
+				<i class="fas fa-mobile-alt text-3xl text-sky-600 dark:text-sky-400"></i>
+			</div>
+			<span class="absolute top-0 right-0 flex h-4 w-4">
+				<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+				<span class="relative inline-flex rounded-full h-4 w-4 bg-sky-500"></span>
+			</span>
+		</div>
+		<div class="bg-slate-50 dark:bg-slate-800 rounded-lg p-3 inline-block">
+			<p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider">Ref ID</p>
+			<p class="text-lg font-mono font-bold text-slate-700 dark:text-slate-200">{ refID }</p>
+		</div>
+		<div>
+			<h4 class="text-xl font-bold text-slate-800 dark:text-white mb-2">Check your Phone</h4>
+			<p class="text-slate-500 dark:text-slate-400 text-sm max-w-xs mx-auto leading-relaxed">
+				A prompt has been sent to your device. Please enter your PIN to authorize the transaction.
+			</p>
+		</div>
+		<div
+			hx-get={ templ.URL(fmt.Sprintf("/payments/status/%s", chargeID)) }
+			hx-trigger="every 5s"
+			hx-swap="none"
+		></div>
+		<button
+			onclick="document.getElementById('payment-modal-backdrop').remove()"
+			class="btn btn-secondary"
+		>
+			Cancel Monitoring
+		</button>
+	</div>
+}
+
+templ PaymentStatusNotice(msg string, refreshURL string) {
+	<div
+		id="payment-modal-backdrop"
+		class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+	>
+		<div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 relative animate-in zoom-in-95">
+			<div class="p-4 text-center">
+				<div class="mb-6 inline-flex items-center justify-center w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800">
+					<i class="fas fa-info-circle text-3xl text-sky-500"></i>
+				</div>
+				<h3
+					class="text-xl font-bold text-slate-900 dark:text-white mb-2"
+				>Alert</h3>
+				<p class="text-slate-500 dark:text-slate-400 mb-8 leading-relaxed">
+					{ msg }
+				</p>
+				<div class="flex flex-col gap-3">
+					<button
+						type="button"
+						onclick="document.getElementById('payment-modal-backdrop').remove()"
+						class="btn btn-primary w-full"
+					>
+						Close
+					</button>
+					<button
+						hx-get={ refreshURL }
+						hx-target="#content-area"
+						hx-push-url="true"
+						onclick="document.getElementById('payment-modal-backdrop').remove()"
+						class="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+					>
+						Refresh View
+					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+}
+
+// Shown when Bank virtual account is generated
+templ PaymentBankDetailsState(amountDisplay, bankName, accountName, accountNo, expiry, chargeID string) {
+	<div class="text-center space-y-3 animate-in slide-in-from-right duration-300 py-2">
+		<div class="space-y-1">
+			<p class="text-sm text-slate-500 dark:text-slate-400 font-medium">Amount to transfer</p>
+			<h4 class="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">{ amountDisplay }</h4>
+		</div>
+		<div class="bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-2 text-left shadow-sm relative overflow-hidden">
+			<div class="absolute top-0 left-0 w-full h-1 bg-sky-500"></div>
+			<div class="space-y-2.5">
+				<div>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider mb-2">Account Number</p>
+					<div class="flex items-center justify-between bg-slate-50 dark:bg-slate-900/50 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700/50">
+						<p class="text-xl sm:text-3xl font-mono font-bold text-sky-600 dark:text-sky-400 tracking-widest select-all">{ accountNo }</p>
+						<button
+							id="btn-copy-account"
+							class="flex items-center justify-center w-10 h-10 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg shadow-sm text-slate-500 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 hover:border-sky-300 dark:hover:border-sky-600 transition-all hover:cursor-pointer active:scale-95"
+							onclick={ templ.JSFuncCall("copyAccNumber", accountNo, "btn-copy-account") }
+							title="Copy Account Number"
+						>
+							<i class="fas fa-copy text-lg"></i>
+						</button>
+					</div>
+				</div>
+				<div class="grid grid-cols-2 gap-4">
+					<div>
+						<p class="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider mb-1">Bank Name</p>
+						<p class="font-semibold text-slate-800 dark:text-slate-200 truncate" title={ bankName }>{ bankName }</p>
+					</div>
+					<div>
+						<p class="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-bold tracking-wider mb-1">Account Name</p>
+						<p class="font-semibold text-slate-800 dark:text-slate-200 truncate" title={ accountName }>{ accountName }</p>
+					</div>
+				</div>
+			</div>
+			<div class="mt-5 pt-4 border-t border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-between">
+				<span class="text-xs font-medium text-slate-500 dark:text-slate-400">Account expires in</span>
+				<span class="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5 bg-amber-50 dark:bg-amber-900/30 px-2.5 py-1 rounded-full border border-amber-100 dark:border-amber-800/30">
+					<i class="fas fa-clock"></i> { expiry }
+				</span>
+			</div>
+		</div>
+		<div class="flex items-center justify-center gap-3 text-sm text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/20 py-1.5 px-4 rounded-xl border border-sky-100 dark:border-sky-900/30">
+			<span class="relative flex h-3 w-3">
+				<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+				<span class="relative inline-flex rounded-full h-3 w-3 bg-sky-500"></span>
+			</span>
+			<span class="font-medium text-xs sm:text-sm">Awaiting bank transfer confirmation...</span>
+		</div>
+		<div
+			hx-get={ templ.URL(fmt.Sprintf("/payments/status/%s", chargeID)) }
+			hx-trigger="every 10s"
+			hx-swap="none"
+		></div>
+		<button
+			onclick="document.getElementById('payment-modal-backdrop').remove()"
+			class="btn btn-secondary w-full"
+		>
+			Close & Wait
+		</button>
+	</div>
+	<script>
+		async function copyAccNumber(text, btnId) {
+			try {
+				await navigator.clipboard.writeText(text);
+				const icon = document.querySelector(`#${btnId} i`);
+				if (icon) {
+					icon.className =
+						"fas fa-check text-lg text-emerald-500 dark:text-emerald-400";
+					setTimeout(() => {
+						icon.className = "fas fa-copy text-lg";
+					}, 2000);
+				}
+			} catch (err) {
+				console.error("Failed to copy text", err);
+			}
+		}
+	</script>
+}
+
+templ PaymentErrorState(msg string) {
+	<div class="text-center py-6">
+		<div class="mb-4 inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/50">
+			<i class="fas fa-exclamation-triangle text-2xl text-red-600 dark:text-red-400"></i>
+		</div>
+		<h4 class="text-xl font-bold text-slate-900 dark:text-white mb-2">Payment Failed</h4>
+		<p class="text-slate-600 dark:text-slate-300 mb-6">{ msg }</p>
+		<button
+			type="button"
+			onclick="document.getElementById('payment-modal-backdrop').remove()"
+			class="bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white py-2 px-6 rounded-md hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors hover:cursor-pointer"
+		>
+			Close & Try Again
+		</button>
+	</div>
+}

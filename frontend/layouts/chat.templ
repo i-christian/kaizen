@@ -1,0 +1,43 @@
+package layouts
+
+import "qlikrasen/frontend/pkg/toast"
+
+templ ChatLayout(name string, flashMsg, flashType string) {
+	<!DOCTYPE html>
+	<html lang="en" class="h-dvh mx-auto max-w-[1440px] bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-300">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width,initial-scale=1"/>
+			<title>{ name }</title>
+			<link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico?v=1"/>
+			<link rel="apple-touch-icon" sizes="180x180" href="/assets/images/apple-touch-icon.png"/>
+			<link rel="icon" type="image/png" sizes="32x32" href="/assets/images/favicon-32x32.png"/>
+			<link rel="icon" type="image/png" sizes="16x16" href="/assets/images/favicon-16x16.png"/>
+			<link rel="manifest" href="/assets/images/site.webmanifest"/>
+			<link href="/assets/css/output.css" rel="stylesheet"/>
+			<link rel="stylesheet" href="/assets/fontawesome/css/all.min.css"/>
+			<script src="/assets/js/htmx.min.js"></script>
+			<script src="/assets/js/htmx-ext-ws.js"></script>
+			<script>
+				if (
+					localStorage.theme === "dark" ||
+					(!("theme" in localStorage) &&
+						window.matchMedia("(prefers-color-scheme: dark)").matches)
+				) {
+					document.documentElement.classList.add("dark");
+				} else {
+					document.documentElement.classList.remove("dark");
+				}
+			</script>
+		</head>
+		<body class="h-full font-sans text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-900">
+			<div id="toast-container" class="fixed top-4 right-4 z-15 flex flex-col gap-3 pointer-events-none">
+				@toast.Toast(flashMsg, flashType)
+			</div>
+			<main id="content-area" class="h-svh w-full">
+				{ children... }
+			</main>
+			<div id="modal-area"></div>
+		</body>
+	</html>
+}

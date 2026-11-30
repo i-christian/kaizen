@@ -1,0 +1,139 @@
+package support
+
+import (
+	"fmt"
+	"qlikrasen/frontend/pkg/hubshell"
+	"qlikrasen/internal/database"
+)
+
+templ TicketSearch(currentStatus database.SupportTicketStatus) {
+	<form
+		hx-get={ templ.URL("/support/tickets") }
+		hx-target="#hub-content"
+		hx-trigger="change"
+		hx-push-url="true"
+		class="flex gap-2 w-full sm:w-auto"
+	>
+		<select
+			name="status"
+			class="w-fit select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 dark:bg-slate-900 font-bold text-xs"
+		>
+			<option value="">All Tickets</option>
+			<option value="new" selected?={ currentStatus == database.SupportTicketStatusNew }>New</option>
+			<option value="read" selected?={ currentStatus == database.SupportTicketStatusRead }>Read</option>
+			<option value="resolved" selected?={ currentStatus == database.SupportTicketStatusResolved }>Resolved</option>
+		</select>
+	</form>
+}
+
+templ TicketsTable(tickets []database.ListSupportTicketsRow, nextCursor string) {
+	<div class="space-y-4 flex flex-col">
+		if len(tickets) == 0 {
+			@hubshell.HubEmptyState("No tickets found", "There are no contact tickets matching your filter.", "", "")
+		} else {
+			<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm grow">
+				<table class="min-w-full divide-y dark:divide-slate-700">
+					<thead class="bg-slate-50 dark:bg-slate-800/50 sticky top-0 z-10">
+						<tr>
+							<th class="px-3 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Sender</th>
+							<th class="px-3 py-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-500">Subject</th>
+							<th class="px-3 py-2 text-center text-[11px] font-black uppercase tracking-wider text-slate-500">Status</th>
+							<th class="px-3 py-2 text-right text-[11px] font-black uppercase tracking-wider text-slate-500">Date</th>
+						</tr>
+					</thead>
+					<tbody id="tickets-tbody" class="divide-y divide-slate-100 dark:divide-slate-700/50 bg-white dark:bg-slate-900">
+						@TicketsRows(tickets, nextCursor)
+					</tbody>
+				</table>
+			</div>
+		}
+	</div>
+}
+
+templ TicketsRows(tickets []database.ListSupportTicketsRow, nextCursor string) {
+	for i, t := range tickets {
+		<tr
+			class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group cursor-pointer"
+			hx-get={ templ.URL(fmt.Sprintf("/support/tickets/%s", t.TicketID)) }
+			hx-target="#content-area"
+			hx-push-url="true"
+			if i == len(tickets)-1 && nextCursor != "" {
+				hx-trigger="revealed"
+				hx-get={ fmt.Sprintf("/support/tickets?cursor=%s", nextCursor) }
+				hx-swap="afterend"
+			}
+		>
+			<td class="px-3 py-2">
+				<div class="font-bold text-xs text-slate-900 dark:text-white">{ t.Name }</div>
+				<div class="text-[10px] text-slate-500">{ t.Email }</div>
+			</td>
+			<td class="px-3 py-2">
+				<div class="text-xs font-medium text-slate-700 dark:text-slate-300 truncate max-w-[200px] sm:max-w-xs">{ t.Subject }</div>
+			</td>
+			<td class="px-3 py-2 text-center">
+				if t.Status == database.SupportTicketStatusNew {
+					<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">New</span>
+				} else if t.Status == database.SupportTicketStatusRead {
+					<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">Read</span>
+				} else {
+					<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">Resolved</span>
+				}
+			</td>
+			<td class="px-3 py-2 text-right text-xs font-bold text-slate-500">
+				{ t.CreatedAt.Format("Jan 02, 15:04") }
+			</td>
+		</tr>
+	}
+}
+
+templ TicketDetail(t database.GetSupportTicketRow) {
+	<div class="mx-auto space-y-4 p-4 animate-fade-in" id="ticket-detail-view">
+		<header class="flex items-center justify-between">
+			<div class="flex items-center gap-4">
+				<a
+					href={ templ.URL("/support/tickets") }
+					hx-get={ templ.URL("/support/tickets") }
+					hx-target="#content-area"
+					hx-push-url="true"
+					class="text-slate-400 hover:text-sky-400 transition-colors font-semibold flex items-center gap-2 text-sm bg-slate-800/30 px-3 py-1.5 rounded-xl hover:bg-slate-800/60"
+				>
+					<i class="fas fa-arrow-left text-xs"></i> <span class="hidden sm:inline">Back</span>
+				</a>
+				<h2 class="text-slate-900 dark:text-white font-black tracking-tight text-lg">
+					Ticket <span class="text-slate-400 dark:text-slate-500 font-medium">Details</span>
+				</h2>
+			</div>
+			<form
+				hx-post={ templ.URL(fmt.Sprintf("/support/tickets/%s/status", t.TicketID)) }
+				hx-target="#content-area"
+				class="flex gap-2"
+			>
+				<select
+					name="status"
+					class="select select-bordered select-sm rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+					onchange="this.form.requestSubmit()"
+				>
+					<option value="new" selected?={ t.Status == database.SupportTicketStatusNew }>Mark New</option>
+					<option value="read" selected?={ t.Status == database.SupportTicketStatusRead }>Mark Read</option>
+					<option value="resolved" selected?={ t.Status == database.SupportTicketStatusResolved }>Mark Resolved</option>
+				</select>
+			</form>
+		</header>
+		<div class="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm space-y-6">
+			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-700/50 pb-4">
+				<div>
+					<h3 class="text-sm font-black text-slate-900 dark:text-white">{ t.Subject }</h3>
+					<div class="text-xs font-medium text-slate-500 mt-1 flex items-center gap-2">
+						<span>From: <a href={ templ.URL("mailto:" + t.Email) } class="text-sky-500 hover:underline">{ t.Name } &lt;{ t.Email }&gt;</a></span>
+					</div>
+				</div>
+				<div class="text-xs font-bold text-slate-400 whitespace-nowrap">
+					{ t.CreatedAt.Format("January 2, 2006 at 3:04 PM") }
+				</div>
+			</div>
+			<div class="prose prose-sm dark:prose-invert max-w-none text-slate-700 dark:text-slate-300 whitespace-pre-wrap font-medium">
+				{ t.Message }
+			</div>
+		</div>
+	</div>
+}

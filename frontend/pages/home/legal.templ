@@ -1,0 +1,155 @@
+package home
+
+templ legalWrapper(title string) {
+	<div>
+		<div class="container mx-auto px-4 max-w-4xl">
+			<div>
+				<div class="p-6 md:p-8">
+					<h1 class="text-3xl md:text-4xl font-black text-slate-900 dark:text-white mb-2">{ title }</h1>
+					<div class="h-1 w-20 bg-sky-600 rounded-full mb-8"></div>
+					<div
+						class="prose prose-slate dark:prose-invert max-w-none prose-headings:font-bold prose-headings:text-slate-900 dark:prose-headings:text-white prose-p:text-slate-600 dark:prose-p:text-slate-400 prose-p:leading-relaxed prose-li:text-slate-600 dark:prose-li:text-slate-400 prose-a:text-sky-600 hover:prose-a:text-sky-700"
+					>
+						{ children... }
+					</div>
+				</div>
+			</div>
+			<div class="mt-6 mb-8 text-center">
+				<a href="/" class="text-sm font-bold text-sky-600 hover:text-sky-700 transition-colors inline-flex items-center gap-2">
+					<i class="fas fa-arrow-left"></i> Back to Home
+				</a>
+			</div>
+		</div>
+	</div>
+}
+
+templ PrivacyPage(appName, supportEmail, lastUpdated string) {
+	@legalWrapper("Privacy Policy") {
+		<p class="font-bold text-slate-500">Last Updated: { lastUpdated }</p>
+		<h3 class="flex items-center gap-2 mt-8"><i class="fas fa-info-circle text-sky-600"></i> 1. Introduction & Age Requirements</h3>
+		<p>Welcome to { appName } ("we," "our," or "us"), operated by Spectrabit Tech Ltd. We are committed to protecting your privacy. You must be at least 18 years old to create an account and manage payments independently. Users under the age of 18 ("Minors") may only use the platform under the direct supervision, consent, and financial oversight of a parent or legal guardian. If you do not agree with this policy, please immediately discontinue accessing the site.</p>
+		<h3 class="flex items-center gap-2 mt-8"><i class="fas fa-database text-sky-600"></i> 2. Information We Collect</h3>
+		<p>We collect personal information that you voluntarily provide when registering an account, setting up a profile, or communicating with us. Data collection differs by user role:</p>
+		<ul>
+			<li><strong>For Learners/Students:</strong> Account login details, public display usernames, designated educational tiers, support communication logs, and marketplace purchase histories.</li>
+			<li><strong>For Instructors/Tutors:</strong> Full legal names, profile imagery, professional certifications, educational qualifications, bio text, and banking/mobile money payout credentials required to disburse platform earnings. (Must be 18+).</li>
+			<li><strong>Automated Data Tracking:</strong> When you navigate the platform, we automatically collect technical data via analytics tools (e.g., IP address, browser configuration, device type).</li>
+		</ul>
+		<h3 class="mt-8">3. Use of Your Information</h3>
+		<p>We utilize collected data strictly for operational, security, and optimization purposes:</p>
+		<ul>
+			<li>To host, operate, and maintain our virtual learning marketplace.</li>
+			<li>To verify tutor credentials and ensure a high-quality educational environment.</li>
+			<li>To manage and secure platform transactions.</li>
+			<li>To isolate, investigate, and prevent fraudulent actions or safety breaches.</li>
+		</ul>
+		<h3 class="flex items-center gap-2 mt-8"><i class="fas fa-user-secret text-sky-600"></i> 4. Identity Obfuscation and Public Sharing</h3>
+		<p>To maintain absolute security and protect minor students within virtual spaces, { appName } enforces an <strong>Identity Obfuscation Framework</strong>.</p>
+		<ul>
+			<li>Real names, telephone numbers, emails, and private contact vectors of students are completely masked from the public web interface and from tutors.</li>
+			<li>Only your chosen public username and academic tier are shared publicly or displayed inside virtual video rooms.</li>
+			<li>Instructors acknowledge that their professional biographies, uploaded resource descriptions, and public ratings are visible to all marketplace visitors.</li>
+		</ul>
+		<h3 class="mt-8">5. Third-Party Payment Processing & Data Sharing</h3>
+		<p>We do not sell, trade, or lease user personal data to third parties. Data is shared exclusively with trusted operational service providers:</p>
+		<ul>
+			<li><strong>Payment Processing via PayChangu:</strong> All billing and payouts are processed securely through PayChangu. { appName } does not store raw credit card numbers or mobile money security PINs on our central servers.</li>
+			<li><strong>Platform Analytics:</strong> Aggregated and anonymized behavioral metrics are shared with analytics tools.</li>
+			<li><strong>Legal Disclosures:</strong> We reserve the right to disclose personal records if required by law or to defend user safety.</li>
+		</ul>
+		<h3 class="flex items-center gap-2 mt-8"><i class="fas fa-child text-sky-600"></i> 6. Children's Data Protection Framework</h3>
+		<p>Because { appName } accommodates minor students, we enforce strict controls:</p>
+		<ul>
+			<li><strong>Parental Authorization:</strong> Minors are strictly prohibited from registering independent financial accounts or handling billing. Minor profiles must be established with the direct oversight of a parent or legal guardian.</li>
+			<li><strong>No Behavior Tracking of Minors:</strong> We do not knowingly track precise real-time geolocation or behavioral identifiers from minor users beyond operational essentials.</li>
+			<li><strong>Parental Rights:</strong> Parents or legal guardians retain the absolute right to request access to their child's data profile, corrections, or execution of the "Right to Erasure."</li>
+		</ul>
+		<h3 class="mt-8">7. Data Security and Server Storage</h3>
+		<p>We implement comprehensive technical security protocols to protect your personal information. Active profile metrics are stored behind secure firewalls. While we use industry-standard tools, absolute internet security cannot be guaranteed.</p>
+		<h3 class="mt-8">8. Cookies and Tracking Technologies</h3>
+		<p>We utilize digital cookies to save user account preferences and manage active user login sessions.</p>
+		<h3 class="flex items-center gap-2 mt-8"><i class="fas fa-envelope text-sky-600"></i> 9. Contact Us</h3>
+		<p>If you have any questions regarding data protection, please contact us at: <a href={ templ.SafeURL("mailto:" + supportEmail) }>{ supportEmail }</a></p>
+	}
+}
+
+templ TermsPage(appName, supportEmail, lastUpdated string) {
+	@legalWrapper("Terms of Service") {
+		<p class="font-bold text-slate-500">Last Updated: { lastUpdated }</p>
+		<h3 class="mt-8">1. Introduction and Acceptance of Terms</h3>
+		<p>Welcome to { appName }. These Terms govern your access to and use of our website, software, and services. By accessing or using the Service, you agree to be bound by these Terms, our Privacy Policy, and all operating rules. If you do not agree, you must not use the Service.</p>
+		<h3 class="mt-8">2. Account Registration, Age Eligibility, and Security</h3>
+		<h4 class="text-sky-600 dark:text-sky-400">2.1. Age Requirement (18+) and Minor Representation</h4>
+		<p><strong>You must be at least 18 years old to register an independent account, make purchases, or handle financial transactions on { appName }.</strong></p>
+		<p>If an account is created by or for a user under the age of 18 ("Minor"), the individual registering the account explicitly represents and warrants that they are doing so under the direct guidance, authorization, and supervision of their parent or legal guardian. <strong>Any financial transactions, purchases, or billing events processed through a minor account are conclusively deemed authorized by the parent or legal guardian, who assumes full financial and legal liability.</strong></p>
+		<h4>2.2. Data Accuracy and Identity Protection</h4>
+		<p>To maintain marketplace security, { appName } operates under an Identity Obfuscation Framework. Users must use public usernames and selected educational tiers. Displaying real full names, direct phone numbers, or social media handles on public dashboards is strictly prohibited.</p>
+		<h4>2.3. Credentials and Security Operations</h4>
+		<p>You are solely responsible for maintaining the confidentiality of your credentials and assume complete liability for all activities under your account. Notify us immediately of any unauthorized access at <a href={ templ.SafeURL("mailto:" + supportEmail) }>{ supportEmail }</a>.</p>
+		<h4 class="text-rose-600 dark:text-rose-400">2.4. Child Protection and Mandatory Conduct Rules</h4>
+		<p>Because the Service hosts minor learners within virtual spaces, all users must adhere to strict safety protocols:</p>
+		<ul>
+			<li><strong>No Off-Platform Communication:</strong> All interactions, file transfers, and video sessions must take place exclusively through the { appName } dashboard. Sharing private emails, phone numbers, or external links is strictly banned.</li>
+			<li><strong>Prohibited Contact:</strong> Arranging unmonitored digital meetings or physical real-world meetups outside the platform is strictly forbidden and results in a permanent ban.</li>
+			<li><strong>Safety Monitoring:</strong> { appName } reserves the right to review session metadata and chat logs to ensure user safety. Harassment targeting minors results in immediate account termination, forfeiture of escrow balances, and law enforcement reporting.</li>
+		</ul>
+		<h3 class="mt-8">3. Marketplace Operations, Assignments, and Termination</h3>
+		<h4>3.1. { appName } as a Neutral Marketplace</h4>
+		<p>{ appName } connects students with independent tutors and facilitates digital transactions. We are not an educational institution, direct employer, or direct service provider. Contracts for tutoring and gig assignments are formed directly between the student and tutor.</p>
+		<h4 class="text-rose-600 dark:text-rose-400">3.2. Termination of Assignment Agreements (Claimed Gigs)</h4>
+		<p>Either party (Student or Tutor) may request to terminate an active assignment agreement, subject strictly to the following rules:</p>
+		<ul>
+			<li><strong>Eligible State:</strong> An assignment agreement can ONLY be terminated while it remains in the <code>CLAIMED</code> state. Assignments that are completed, submitted, disputed, or settled cannot be unilaterally terminated through this action.</li>
+			<li><strong>Marketplace Re-Listing:</strong> Upon termination, the assignment is immediately unassigned from the tutor and returned to the open marketplace where other tutors may view and claim it.</li>
+			<li><strong>Revocation of File Access:</strong> The terminated tutor instantly loses all access permissions to the assignment and its instruction files. Any submitted solutions or preliminary work uploaded by the tutor will be permanently removed from the request.</li>
+			<li><strong>Rating Penalty & System Accountability:</strong> Because terminating an agreed-upon assignment disrupts marketplace reliability, <strong>the party initiating the termination (whether Student or Tutor) will automatically incur a system penalty that decrements their public platform rating.</strong></li>
+			<li><strong>Notification:</strong> Automated system notifications will be dispatched to both parties documenting the termination event.</li>
+		</ul>
+		<h4>3.3. E-commerce Store and Digital Deliverables</h4>
+		<p>All products sold are delivered in digital formats. If a buyer encounters a corrupt file or severe technical failure, they may file a formal report within 72 hours for potential review and refund.</p>
+		<h3 class="mt-8">4. Academic Integrity & Anti-Plagiarism Disclaimers</h3>
+		<div class="bg-amber-50 dark:bg-amber-950/40 p-4 rounded-xl border border-amber-200 dark:border-amber-800/50 text-xs space-y-3">
+			<p class="font-black text-amber-800 dark:text-amber-300 tracking-wider">ACADEMIC HONESTY & ANTI-PLAGIARISM POLICY</p>
+			<p class="font-bold text-slate-800 dark:text-slate-200 uppercase">
+				THE SERVICES, SOLUTIONS, MATERIALS, AND TUTORING PROVIDED THROUGH { appName } ARE STRICTLY INTENDED FOR LEARNING, REFERENCE, STUDY AID, AND EDUCATIONAL GUIDANCE ONLY.
+			</p>
+			<p class="text-slate-700 dark:text-slate-300 uppercase">
+				STUDENTS ARE EXPRESSLY PROHIBITED FROM SUBMITTING ANY MATERIAL, CODE, ESSAY, SOLUTION, OR CONTENT OBTAINED FROM THIS PLATFORM AS THEIR OWN ORIGINAL WORK TO ANY SCHOOL, COLLEGE, UNIVERSITY, OR ACADEMIC INSTITUTION. DOING SO CONSTITUTES ACADEMIC DISHONESTY AND PLAGIARISM.
+			</p>
+			<p class="text-slate-700 dark:text-slate-300 uppercase">
+				{ appName } DISCLAIMS ALL RESPONSIBILITY AND LIABILITY FOR ANY ACADEMIC DISCIPLINARY ACTIONS, EXPULSIONS, SUSPENSIONS, FAILING GRADES, OR PENALTIES IMPOSED ON USERS BY THIRD-PARTY EDUCATIONAL INSTITUTIONS ARISING FROM THE MISUSE OR IMPROPER ATTRIBUTION OF PLATFORM MATERIALS.
+			</p>
+		</div>
+		<h3 class="mt-8">5. Intellectual Property Rights & Ownership</h3>
+		<div class="bg-slate-100 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-3">
+			<p class="font-black text-slate-900 dark:text-white tracking-wider">INTELLECTUAL PROPERTY NOTICE</p>
+			<p class="text-slate-700 dark:text-slate-300 uppercase">
+				ALL PLATFORM BRANDING, SOFTWARE CODE, INTERFACES, DESIGN ELEMENTS, SYSTEM ARCHITECTURE, AND LOGOS ARE THE EXCLUSIVE INTELLECTUAL PROPERTY OF { appName } AND SPECTRABIT TECH LTD.
+			</p>
+			<p class="text-slate-700 dark:text-slate-300 uppercase">
+				BY UPLOADING USER CONTENT, LESSON MATERIALS, OR INSTRUCTION FILES, YOU GRANT { appName } A WORLDWIDE, NON-EXCLUSIVE, ROYALTY-FREE LICENSE TO HOST, STORE, DISPLAY, AND TRANSMIT SUCH CONTENT SOLELY FOR PLATFORM OPERATIONAL PURPOSES. YOU WARRANT THAT YOU OWN OR POSSESS ALL NECESSARY RIGHTS TO UPLOAD SAID CONTENT WITHOUT INFRINGING UPON THIRD-PARTY COPYRIGHTS.
+			</p>
+		</div>
+		<h3 class="mt-8">6. Payments, Escrow, and Billing</h3>
+		<p>All financial transactions are handled securely via third-party processor <strong>PayChangu</strong>. We do not store full credit card data or mobile money PINs. Tutors agree to platform transaction fee deductions. Attempting to initiate or accept off-platform payments to bypass platform fees will result in an immediate permanent ban and escrow balance forfeiture.</p>
+		<h3 class="mt-8">7. Full Platform Absolution & Disclaimers of Liability</h3>
+		<div class="bg-slate-100 dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-3">
+			<p class="font-black text-slate-900 dark:text-white tracking-wider">FULL ABSOLUTION AND LIMITATION OF LIABILITY</p>
+			<p class="text-slate-700 dark:text-slate-300 uppercase">
+				TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, { appName }, ITS DIRECTORS, EMPLOYEES, AND AGENTS ARE COMPLETELY ABSORBED AND HELD HARMLESS FROM ANY AND ALL CLAIMS, LOSSES, DAMAGES, OR LIABILITY ARISING OUT OF USER MISCONDUCT, OFF-PLATFORM TRANSACTIONS, DISPUTED GIGS, ACADEMIC PENALTIES, SYSTEM INTERRUPTIONS, DATA EXPIRATION, OR INACCURATE TUTOR INFORMATION.
+			</p>
+			<p class="text-slate-700 dark:text-slate-300 uppercase">
+				THE SERVICE IS PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS WITHOUT EXPRESS OR IMPLIED WARRANTIES OF ANY KIND. OUR AGGREGATE LIABILITY FOR ANY CLAIM SHALL NOT EXCEED THE GREATER OF $100.00 USD OR THE TOTAL PLATFORM FEES RETAINED FROM YOUR TRANSACTIONS IN THE PAST 12 MONTHS.
+			</p>
+		</div>
+		<h3 class="mt-8">8. Indemnification</h3>
+		<p>You agree to defend, indemnify, and hold harmless { appName } and Spectrabit Tech Ltd from any claims, liabilities, costs, or legal fees resulting from your violation of these Terms, your infringement of any third-party rights, or your interactions with other platform users.</p>
+		<h3 class="mt-8">9. Unilateral Right to Modify Terms and Platform Features</h3>
+		<p>We reserve the absolute right, at our sole discretion, to modify, update, append, or replace any portion of these Terms or alter, suspend, or discontinue any aspect of the Service (including platform pricing structures, escrow rules, feature access, or storage retention policies) at any time.</p>
+		<p>Notice of material changes will be posted on the platform or sent to your registered email. <strong>Your continued access or use of the platform following the posting of updated Terms constitutes your unconditional acceptance of all modifications. If you do not agree to the updated Terms, your sole remedy is to discontinue using the Service immediately.</strong></p>
+		<h3 class="mt-8">10. Governing Law and Jurisdiction</h3>
+		<p>These Terms are governed by and construed in accordance with the laws of the Republic of Malawi. Any legal suit, action, or proceeding arising out of or related to these Terms shall be instituted exclusively in competent courts located in Malawi. You waive any and all objections to the exercise of jurisdiction by such courts.</p>
+		<h3 class="mt-8">11. Contact Us</h3>
+		<p>If you have any questions or concerns regarding these Terms of Service, please contact our legal team at: <a href={ templ.SafeURL("mailto:" + supportEmail) }>{ supportEmail }</a></p>
+	}
+}
