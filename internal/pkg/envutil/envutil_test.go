@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestGetEnvOrFile(t *testing.T) {

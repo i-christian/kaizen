@@ -1,15 +1,15 @@
 package student
 
-import "qlikrasen/internal/database"
-import "qlikrasen/frontend/pkg/hubshell"
-import "qlikrasen/frontend/pkg/pagination"
-import "qlikrasen/frontend/pages/assignments"
+import "kaizen/internal/database"
+import "kaizen/frontend/pkg/hubshell"
+import "kaizen/frontend/pkg/pagination"
+import "kaizen/frontend/pages/assignments"
 import "fmt"
 import "github.com/Rhymond/go-money"
 import "time"
-import "qlikrasen/frontend/pkg/formutils"
-import "qlikrasen/internal/pkg/form"
-import "qlikrasen/frontend/pkg/cards"
+import "kaizen/frontend/pkg/formutils"
+import "kaizen/internal/pkg/form"
+import "kaizen/frontend/pkg/cards"
 
 templ AssignmentsFilter(currentStatus string) {
 	<div class="flex items-center gap-2">

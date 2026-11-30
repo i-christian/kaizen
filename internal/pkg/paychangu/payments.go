@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"qlikrasen/internal/database"
+	"kaizen/internal/database"
 )
 
 func (p *PayChangu) GetMobileMoneyOperators(ctx context.Context) ([]MobileMoneyOperator, error) {

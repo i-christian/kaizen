@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestMiddleware_IncrementsCounters(t *testing.T) {

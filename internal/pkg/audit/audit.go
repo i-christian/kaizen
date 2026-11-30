@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"time"
 
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/securityutils"
 
 	"github.com/google/uuid"
 	"github.com/i-christian/pgqueue"

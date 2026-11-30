@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/validator"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/validator"
 )
 
 // ExtractFileStream reads a multipart form stream, finds the specified file field,

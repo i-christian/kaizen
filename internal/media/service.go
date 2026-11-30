@@ -18,10 +18,10 @@ import (
 	"github.com/disintegration/imaging"
 	"github.com/google/uuid"
 
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/filestore"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/filestore"
 )
 
 // AccessProvider defines domain-specific authorization logic.

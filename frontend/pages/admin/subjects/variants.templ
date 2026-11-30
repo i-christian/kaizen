@@ -2,12 +2,12 @@ package subjects
 
 import (
 	"fmt"
-	"qlikrasen/internal/database"
+	"kaizen/internal/database"
 	"github.com/google/uuid"
-	"qlikrasen/internal/pkg/form"
-	"qlikrasen/internal/pkg/stringutil"
-	"qlikrasen/frontend/pkg/cards"
-	"qlikrasen/frontend/pkg/formutils"
+	"kaizen/internal/pkg/form"
+	"kaizen/internal/pkg/stringutil"
+	"kaizen/frontend/pkg/cards"
+	"kaizen/frontend/pkg/formutils"
 )
 
 templ VariantRow(subID uuid.UUID, variantID uuid.UUID, level string, currName string, isActive bool, oobSwap string) {

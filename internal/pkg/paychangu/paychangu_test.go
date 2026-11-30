@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"qlikrasen/internal/database"
+	"kaizen/internal/database"
 )
 
 func TestFlexibleAmount_UnmarshalJSON(t *testing.T) {

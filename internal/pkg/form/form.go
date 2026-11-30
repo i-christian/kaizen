@@ -10,9 +10,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/stringutil"
-	"qlikrasen/internal/pkg/validator"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/stringutil"
+	"kaizen/internal/pkg/validator"
 )
 
 var validUsernameRx = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)

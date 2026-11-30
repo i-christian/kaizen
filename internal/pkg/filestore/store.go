@@ -14,8 +14,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"qlikrasen/internal/pkg/envutil"
-	"qlikrasen/internal/pkg/errutil"
+	"kaizen/internal/pkg/envutil"
+	"kaizen/internal/pkg/errutil"
 )
 
 // StorageType defines storage types supported by application

@@ -1,6 +1,6 @@
 package student
 
-import "qlikrasen/frontend/pkg/hubshell"
+import "kaizen/frontend/pkg/hubshell"
 
 func StudentHubTabs() []hubshell.HubTab {
 	return []hubshell.HubTab{

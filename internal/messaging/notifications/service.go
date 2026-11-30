@@ -7,8 +7,8 @@ import (
 	"database/sql"
 	"time"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/htmlutil"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/htmlutil"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"

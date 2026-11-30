@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"qlikrasen/internal/bg/worker"
+	"kaizen/internal/bg/worker"
 
 	"github.com/i-christian/pgqueue"
 )

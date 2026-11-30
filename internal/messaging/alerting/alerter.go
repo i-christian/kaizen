@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"qlikrasen/internal/bg/worker"
+	"kaizen/internal/bg/worker"
 
 	"github.com/google/uuid"
 )

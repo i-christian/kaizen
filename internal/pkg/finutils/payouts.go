@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/messaging/notifications"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/messaging/notifications"
 
 	"github.com/Rhymond/go-money"
 	"github.com/google/uuid"

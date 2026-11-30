@@ -10,9 +10,9 @@ import (
 	"os"
 	"time"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/envutil"
-	"qlikrasen/internal/pkg/errutil"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/envutil"
+	"kaizen/internal/pkg/errutil"
 
 	"github.com/google/uuid"
 	"github.com/i-christian/pgqueue"

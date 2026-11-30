@@ -1,6 +1,6 @@
 package admin
 
-import "qlikrasen/frontend/pkg/hubshell"
+import "kaizen/frontend/pkg/hubshell"
 
 func SystemHubTabs() []hubshell.HubTab {
 	return []hubshell.HubTab{

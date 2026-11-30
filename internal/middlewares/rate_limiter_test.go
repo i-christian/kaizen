@@ -6,8 +6,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"qlikrasen/internal/middlewares"
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/middlewares"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestRateLimit(t *testing.T) {

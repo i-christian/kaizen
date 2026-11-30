@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"net/http"
 
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/messaging/notifications"
-	"qlikrasen/internal/pkg/audit"
-	"qlikrasen/internal/pkg/errutil"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/messaging/notifications"
+	"kaizen/internal/pkg/audit"
+	"kaizen/internal/pkg/errutil"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"

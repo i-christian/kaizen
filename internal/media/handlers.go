@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/httputil"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/httputil"
+	"kaizen/internal/pkg/securityutils"
 
 	"github.com/google/uuid"
 )

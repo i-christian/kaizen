@@ -4,9 +4,9 @@ import (
 	"strings"
 	"time"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/stringutil"
-	"qlikrasen/internal/pkg/sysconfig"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/stringutil"
+	"kaizen/internal/pkg/sysconfig"
 
 	"github.com/Rhymond/go-money"
 )

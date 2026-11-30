@@ -2,10 +2,10 @@ package tutor
 
 import (
 	"fmt"
-	"qlikrasen/internal/database"
-	"qlikrasen/frontend/pkg/hubshell"
-	"qlikrasen/internal/pkg/stringutil"
-	"qlikrasen/internal/pkg/timeutil"
+	"kaizen/internal/database"
+	"kaizen/frontend/pkg/hubshell"
+	"kaizen/internal/pkg/stringutil"
+	"kaizen/internal/pkg/timeutil"
 )
 
 templ AvailabilityView(groupedSlots map[int32][]database.GetTutorAvailabilityRow, isEmpty bool, tutorTz string) {

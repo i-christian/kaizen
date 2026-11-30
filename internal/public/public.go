@@ -4,14 +4,14 @@ import (
 	"log/slog"
 	"net/http"
 
-	"qlikrasen/frontend/layouts"
-	"qlikrasen/frontend/pages/home"
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/form"
-	"qlikrasen/internal/pkg/htmlutil"
-	"qlikrasen/internal/pkg/stringutil"
+	"kaizen/frontend/layouts"
+	"kaizen/frontend/pages/home"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/form"
+	"kaizen/internal/pkg/htmlutil"
+	"kaizen/internal/pkg/stringutil"
 
 	"github.com/alexedwards/scs/v2"
 )

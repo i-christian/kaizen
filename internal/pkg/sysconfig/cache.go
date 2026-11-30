@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"sync"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
 )
 
 // Cache holds the thread-safe global system settings

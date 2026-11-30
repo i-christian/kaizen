@@ -1,7 +1,7 @@
 package support
 
 import (
-	"qlikrasen/internal/database"
+	"kaizen/internal/database"
 )
 
 func getClassStatusStyle(status database.TutoringClassStatus) string {

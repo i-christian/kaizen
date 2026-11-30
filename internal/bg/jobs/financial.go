@@ -1,7 +1,7 @@
 package jobs
 
 import (
-	"qlikrasen/internal/bg/worker"
+	"kaizen/internal/bg/worker"
 
 	"github.com/i-christian/pgqueue"
 )

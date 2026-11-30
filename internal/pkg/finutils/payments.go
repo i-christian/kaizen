@@ -9,12 +9,12 @@ import (
 	"log/slog"
 	"time"
 
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/messaging/notifications"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/stringutil"
-	"qlikrasen/internal/pkg/sysconfig"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/messaging/notifications"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/stringutil"
+	"kaizen/internal/pkg/sysconfig"
 
 	"github.com/google/uuid"
 	"github.com/sqlc-dev/pqtype"

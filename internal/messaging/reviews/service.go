@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"

@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"qlikrasen/internal/pkg/errutil"
+	"kaizen/internal/pkg/errutil"
 )
 
 // DiskStorage is an implementation of the FileStorage interface that stores files on the local disk.

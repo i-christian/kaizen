@@ -6,10 +6,10 @@ import (
 	"context"
 	"net/http"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/htmlutil"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/htmlutil"
+	"kaizen/internal/pkg/securityutils"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"

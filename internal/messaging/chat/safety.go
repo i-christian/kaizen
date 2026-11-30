@@ -3,8 +3,8 @@ package chat
 import (
 	"regexp"
 
-	"qlikrasen/internal/pkg/moderation"
-	"qlikrasen/internal/pkg/stringutil"
+	"kaizen/internal/pkg/moderation"
+	"kaizen/internal/pkg/stringutil"
 )
 
 var (

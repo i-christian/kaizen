@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestRunHealthSweep_DeadlockRegressionAndTransitions(t *testing.T) {

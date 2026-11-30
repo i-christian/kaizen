@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestIsRetryable(t *testing.T) {

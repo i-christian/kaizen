@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestGetMobileMoneyOperators_CachingAndSingleflight(t *testing.T) {

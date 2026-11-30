@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestError_GetErrorMessage(t *testing.T) {

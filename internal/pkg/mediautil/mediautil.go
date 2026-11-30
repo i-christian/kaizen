@@ -5,12 +5,12 @@ import (
 	"log/slog"
 	"net/http"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/media"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/htmlutil"
-	"qlikrasen/internal/pkg/httputil"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/internal/database"
+	"kaizen/internal/media"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/htmlutil"
+	"kaizen/internal/pkg/httputil"
+	"kaizen/internal/pkg/securityutils"
 
 	"github.com/a-h/templ"
 	"github.com/google/uuid"

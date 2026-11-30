@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"net/http"
 
-	"qlikrasen/frontend/pages/chat"
-	"qlikrasen/frontend/pkg/cards"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/htmlutil"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/frontend/pages/chat"
+	"kaizen/frontend/pkg/cards"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/htmlutil"
+	"kaizen/internal/pkg/securityutils"
 
 	"github.com/google/uuid"
 )

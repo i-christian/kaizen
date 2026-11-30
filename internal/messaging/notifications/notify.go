@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"time"
 
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
 
 	"github.com/google/uuid"
 	"github.com/i-christian/pgqueue"

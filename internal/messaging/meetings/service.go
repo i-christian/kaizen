@@ -7,10 +7,10 @@ import (
 	"log/slog"
 	"time"
 
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/securityutils"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"

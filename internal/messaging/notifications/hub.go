@@ -6,8 +6,8 @@ import (
 	"context"
 	"time"
 
-	"qlikrasen/frontend/pkg/topbar"
-	"qlikrasen/internal/database"
+	"kaizen/frontend/pkg/topbar"
+	"kaizen/internal/database"
 
 	"github.com/google/uuid"
 )

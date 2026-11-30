@@ -2,10 +2,10 @@ package tutor
 
 import (
 	"fmt"
-	"qlikrasen/internal/database"
+	"kaizen/internal/database"
 	"github.com/google/uuid"
-	"qlikrasen/internal/pkg/stringutil"
-	"qlikrasen/frontend/pkg/cards"
+	"kaizen/internal/pkg/stringutil"
+	"kaizen/frontend/pkg/cards"
 )
 
 templ ManageProductView(product database.GetProductByIDRow, thumbnails, previews, assets []database.GetProductFilesRow, maxFileSize, thumbFileSize int) {

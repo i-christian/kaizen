@@ -6,14 +6,14 @@ import (
 	"net/http"
 	"strings"
 
-	"qlikrasen/frontend/layouts"
-	"qlikrasen/frontend/pages/settings"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/form"
-	"qlikrasen/internal/pkg/htmlutil"
-	"qlikrasen/internal/pkg/securityutils"
-	"qlikrasen/internal/pkg/stringutil"
+	"kaizen/frontend/layouts"
+	"kaizen/frontend/pages/settings"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/form"
+	"kaizen/internal/pkg/htmlutil"
+	"kaizen/internal/pkg/securityutils"
+	"kaizen/internal/pkg/stringutil"
 
 	"github.com/a-h/templ"
 )

@@ -3,13 +3,13 @@ package main
 import (
 	"log/slog"
 
-	"qlikrasen/internal/assignments"
-	"qlikrasen/internal/bg/worker"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/identity/tutor"
-	"qlikrasen/internal/marketplace"
-	"qlikrasen/internal/media"
-	"qlikrasen/internal/pkg/filestore"
+	"kaizen/internal/assignments"
+	"kaizen/internal/bg/worker"
+	"kaizen/internal/database"
+	"kaizen/internal/identity/tutor"
+	"kaizen/internal/marketplace"
+	"kaizen/internal/media"
+	"kaizen/internal/pkg/filestore"
 )
 
 // newMediaModule creates MediaService and registers all domain access providers.

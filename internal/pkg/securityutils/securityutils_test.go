@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 
 	"github.com/google/uuid"
 )
@@ -107,10 +107,10 @@ func TestConfigureSessionManager(t *testing.T) {
 	os.Setenv("ENV", "production")
 	defer os.Unsetenv("ENV")
 
-	sm := ConfigureSessionManager(db, "qlikrasen.com")
+	sm := ConfigureSessionManager(db, "kaizen.com")
 
 	assert.NotNil(t, sm)
-	assert.Equal(t, "qlikrasen.com", sm.Cookie.Domain)
+	assert.Equal(t, "kaizen.com", sm.Cookie.Domain)
 	assert.True(t, sm.Cookie.Secure)
 	assert.True(t, sm.Cookie.HttpOnly)
 }

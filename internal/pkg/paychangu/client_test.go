@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestInitiateDirectMobileCharge_SuccessAndHeaders(t *testing.T) {

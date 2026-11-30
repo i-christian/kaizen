@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/securityutils"
 
 	"golang.org/x/time/rate"
 )

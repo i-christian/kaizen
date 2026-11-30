@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/assert"
-	"qlikrasen/internal/pkg/validator"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/assert"
+	"kaizen/internal/pkg/validator"
 )
 
 func TestForm_Required(t *testing.T) {
@@ -54,7 +54,7 @@ func TestForm_ValidationHelpers(t *testing.T) {
 		},
 		{
 			name:         "IsEmail Valid",
-			formData:     url.Values{"email": {"test@qlikrasen.edu"}},
+			formData:     url.Values{"email": {"test@kaizen.edu"}},
 			validationFn: func(f *Form) { f.IsEmail("email") },
 			wantValid:    true,
 		},

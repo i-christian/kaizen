@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/envutil"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/envutil"
 
 	"github.com/Rhymond/go-money"
 	"github.com/google/uuid"

@@ -17,8 +17,8 @@ import (
 	"github.com/livekit/protocol/livekit"
 	"google.golang.org/protobuf/proto"
 
-	"qlikrasen/internal/pkg/assert"
-	"qlikrasen/internal/pkg/require"
+	"kaizen/internal/pkg/assert"
+	"kaizen/internal/pkg/require"
 )
 
 func setupMockLogger() *slog.Logger {

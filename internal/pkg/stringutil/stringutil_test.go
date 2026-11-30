@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 
 	"github.com/Rhymond/go-money"
 	"github.com/google/uuid"

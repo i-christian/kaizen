@@ -21,10 +21,10 @@ import (
 	"strings"
 	"time"
 
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/envutil"
-	"qlikrasen/internal/pkg/sessionstore"
-	"qlikrasen/internal/pkg/stringutil"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/envutil"
+	"kaizen/internal/pkg/sessionstore"
+	"kaizen/internal/pkg/stringutil"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"

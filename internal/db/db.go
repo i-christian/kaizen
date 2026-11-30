@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"qlikrasen/internal/pkg/envutil"
+	"kaizen/internal/pkg/envutil"
 
 	"github.com/pressly/goose/v3"
 

@@ -3,7 +3,7 @@ package monitor
 import (
 	"testing"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestMonitorSnapshot_Math(t *testing.T) {

@@ -1,17 +1,17 @@
 package student
 
-import "qlikrasen/internal/database"
+import "kaizen/internal/database"
 import "fmt"
-import "qlikrasen/internal/pkg/stringutil"
-import "qlikrasen/frontend/pkg/hubshell"
+import "kaizen/internal/pkg/stringutil"
+import "kaizen/frontend/pkg/hubshell"
 import "encoding/json"
 import "time"
-import "qlikrasen/frontend/pkg/pagination"
-import "qlikrasen/frontend/pages/tutoring"
-import "qlikrasen/frontend/pkg/cards"
+import "kaizen/frontend/pkg/pagination"
+import "kaizen/frontend/pages/tutoring"
+import "kaizen/frontend/pkg/cards"
 import "github.com/google/uuid"
 import "github.com/Rhymond/go-money"
-import "qlikrasen/internal/pkg/timeutil"
+import "kaizen/internal/pkg/timeutil"
 
 type SubjectInfo struct {
 	Name  string `json:"name"`

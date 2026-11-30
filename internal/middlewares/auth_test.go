@@ -10,10 +10,10 @@ import (
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"
 
-	"qlikrasen/internal/middlewares"
-	"qlikrasen/internal/pkg/assert"
-	"qlikrasen/internal/pkg/require"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/internal/middlewares"
+	"kaizen/internal/pkg/assert"
+	"kaizen/internal/pkg/require"
+	"kaizen/internal/pkg/securityutils"
 )
 
 // Register the user struct so the session manager can encode/decode it

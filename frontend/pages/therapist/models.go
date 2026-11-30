@@ -1,7 +1,7 @@
 package tutor
 
 import (
-	"qlikrasen/internal/database"
+	"kaizen/internal/database"
 )
 
 type SubjectOption struct {

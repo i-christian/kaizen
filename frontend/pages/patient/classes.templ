@@ -2,15 +2,15 @@ package student
 
 import (
 	"fmt"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/stringutil"
-	"qlikrasen/frontend/pkg/hubshell"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/stringutil"
+	"kaizen/frontend/pkg/hubshell"
 	"github.com/google/uuid"
-	"qlikrasen/frontend/pkg/pagination"
+	"kaizen/frontend/pkg/pagination"
 	"github.com/Rhymond/go-money"
-	"qlikrasen/frontend/pkg/cards"
+	"kaizen/frontend/pkg/cards"
 	"time"
-	"qlikrasen/internal/pkg/timeutil"
+	"kaizen/internal/pkg/timeutil"
 )
 
 templ ClassGrid(results []database.SearchGroupClassesRow, currentUserID uuid.UUID) {

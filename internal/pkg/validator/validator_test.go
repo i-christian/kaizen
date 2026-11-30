@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestVerifyEmail(t *testing.T) {
-	assert.True(t, VerifyEmail("john.doe@qlikrasen.com"))
+	assert.True(t, VerifyEmail("john.doe@kaizen.com"))
 	assert.True(t, VerifyEmail("user+tag@domain.co.uk"))
 
 	assert.False(t, VerifyEmail("plainaddress"))

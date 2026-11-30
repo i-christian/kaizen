@@ -3,12 +3,12 @@ package reviews
 import (
 	"net/http"
 
-	"qlikrasen/frontend/pages/reviews"
-	"qlikrasen/internal/database"
-	"qlikrasen/internal/pkg/errutil"
-	"qlikrasen/internal/pkg/form"
-	"qlikrasen/internal/pkg/htmlutil"
-	"qlikrasen/internal/pkg/securityutils"
+	"kaizen/frontend/pages/reviews"
+	"kaizen/internal/database"
+	"kaizen/internal/pkg/errutil"
+	"kaizen/internal/pkg/form"
+	"kaizen/internal/pkg/htmlutil"
+	"kaizen/internal/pkg/securityutils"
 
 	"github.com/google/uuid"
 )

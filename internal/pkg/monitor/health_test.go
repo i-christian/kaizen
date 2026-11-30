@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"qlikrasen/internal/pkg/assert"
+	"kaizen/internal/pkg/assert"
 )
 
 func TestCheckReadiness_Scenarios(t *testing.T) {
