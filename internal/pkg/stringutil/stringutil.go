@@ -208,14 +208,6 @@ func GetDayName(dayIdxStr string) string {
 	return days[idx]
 }
 
-// GetCategoryName provides a formatted string for the category slug.
-func GetCategoryName(slug string) string {
-	if slug == "" {
-		return ""
-	}
-	return CapitaliseString(slug)
-}
-
 func ParseTime(t string) (time.Time, error) {
 	layout := "15:04"
 	return time.Parse(layout, t)
@@ -346,19 +338,6 @@ func ExtractTimeFromUUIDv7(id uuid.UUID) time.Time {
 	return time.UnixMilli(ms).UTC()
 }
 
-// Slugify converts a string into a URL-friendly slug.
-func Slugify(input string) string {
-	slug := strings.ToLower(input)
-
-	re := regexp.MustCompile(`[^a-z0-9\s-]`)
-	slug = re.ReplaceAllString(slug, "")
-
-	re = regexp.MustCompile(`[\s-]+`)
-	slug = re.ReplaceAllString(slug, "-")
-
-	return strings.Trim(slug, "-")
-}
-
 func NormalizePhone(phone string) string {
 	digits := nonDigitRegex.ReplaceAllString(phone, "")
 	digits = strings.TrimPrefix(digits, "0")
@@ -388,43 +367,9 @@ func GreetingMessage() string {
 
 func GetMarketplaceTabs(role string) []string {
 	if role != string(database.IdentityUserRoleStudent) {
-		return []string{"", "tutors", "classes", "products", "gigs"}
+		return []string{"", "therapists"}
 	}
-	return []string{"", "tutors", "classes", "products"}
-}
-
-func GetAcademicLevels() []database.IdentityEducationLevel {
-	return []database.IdentityEducationLevel{
-		database.IdentityEducationLevelGeneral,
-		database.IdentityEducationLevelTertiary,
-		database.IdentityEducationLevelPrimary,
-		database.IdentityEducationLevelSecondary,
-	}
-}
-
-func GetBookingsStatus() []database.TutoringBookingStatus {
-	return []database.TutoringBookingStatus{
-		database.TutoringBookingStatusAwaitingPayment,
-		database.TutoringBookingStatusPending,
-		database.TutoringBookingStatusCompleted,
-		database.TutoringBookingStatusCancelled,
-		database.TutoringBookingStatusDisputed,
-		database.TutoringBookingStatusSettled,
-	}
-}
-
-func GetSubjectCategories() []database.SubjectsSubjectCategory {
-	return []database.SubjectsSubjectCategory{
-		database.SubjectsSubjectCategoryAcademic,
-		database.SubjectsSubjectCategoryProgramming,
-		database.SubjectsSubjectCategoryTechnology,
-		database.SubjectsSubjectCategoryBusiness,
-		database.SubjectsSubjectCategoryLanguage,
-		database.SubjectsSubjectCategoryCreative,
-		database.SubjectsSubjectCategoryTechnical,
-		database.SubjectsSubjectCategoryVocational,
-		database.SubjectsSubjectCategoryOther,
-	}
+	return []string{"", "therapists"}
 }
 
 func GetTutorQualificationTypes() []database.SubjectsQualificationType {

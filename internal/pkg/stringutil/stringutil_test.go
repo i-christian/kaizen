@@ -130,10 +130,6 @@ func TestFormatBytes(t *testing.T) {
 	assert.Equal(t, "1.0 MiB", FormatBytes(1048576))
 }
 
-func TestGetCategoryName(t *testing.T) {
-	assert.Equal(t, "Programming", GetCategoryName("programming"))
-	assert.Equal(t, "", GetCategoryName(""))
-}
 
 func TestTimeFormatting(t *testing.T) {
 	t.Run("ParseTime", func(t *testing.T) {
@@ -225,44 +221,7 @@ func TestUUIDv7Helpers(t *testing.T) {
 	})
 }
 
-func TestSlugify(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected string
-	}{
-		{"Hello World!", "hello-world"},
-		{"  Go & PostgreSQL  ", "go-postgresql"},
-		{"User---Profile", "user-profile"},
-		{"Already-Slugified", "already-slugified"},
-	}
 
-	for _, tt := range tests {
-		assert.Equal(t, tt.expected, Slugify(tt.input))
-	}
-}
-
-func TestDomainSlices(t *testing.T) {
-	t.Run("GetMarketplaceTabs", func(t *testing.T) {
-		assert.Contains(t, GetMarketplaceTabs("student"), "classes")
-		assert.Contains(t, GetMarketplaceTabs("tutor"), "gigs")
-	})
-
-	t.Run("GetAcademicLevels", func(t *testing.T) {
-		assert.NotEmpty(t, GetAcademicLevels())
-	})
-
-	t.Run("GetBookingsStatus", func(t *testing.T) {
-		assert.NotEmpty(t, GetBookingsStatus())
-	})
-
-	t.Run("GetSubjectCategories", func(t *testing.T) {
-		assert.NotEmpty(t, GetSubjectCategories())
-	})
-
-	t.Run("GetTutorQualificationTypes", func(t *testing.T) {
-		assert.NotEmpty(t, GetTutorQualificationTypes())
-	})
-}
 
 func TestGreetingMessage(t *testing.T) {
 	greeting := GreetingMessage()
@@ -271,13 +230,13 @@ func TestGreetingMessage(t *testing.T) {
 }
 
 func TestEnvHelpers(t *testing.T) {
-	os.Setenv("PROJECT_NAME", "Qlikrasen")
-	os.Setenv("PROJECT_INITIALS", "QR")
+	os.Setenv("PROJECT_NAME", "kaizen")
+	os.Setenv("PROJECT_INITIALS", "KZ")
 	defer os.Unsetenv("PROJECT_NAME")
-	defer os.Unsetenv("SCHOOL_INITIALS")
+	defer os.Unsetenv("PROJECT_INITIALS")
 
-	assert.Equal(t, "Qlikrasen", ProjectName())
-	assert.Equal(t, "QR", ShortName())
+	assert.Equal(t, "kaizen", ProjectName())
+	assert.Equal(t, "KZ", ShortName())
 }
 
 func TestStrictSanitize(t *testing.T) {
